@@ -1,0 +1,51 @@
+// Application state for the senior citizen app (Riverpod).
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:psbc_api/psbc_api.dart';
+import 'package:psbc_ui/psbc_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// API base URL, set at build time:
+///   flutter run --dart-define-from-file=config/dev.json
+/// Android emulator: http://10.0.2.2:8080 · Real phone: http://PC-LAN-IP:8080 · Production: https://...
+const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8080');
+
+/// Overridden in main() with the loaded instance.
+final sharedPreferencesProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
+
+class LanguageNotifier extends Notifier<AppLanguage> {
+  @override
+  AppLanguage build() => AppLanguage.fromCode(ref.read(sharedPreferencesProvider).getString('language'));
+
+  void set(AppLanguage language) {
+    state = language;
+    ref.read(sharedPreferencesProvider).setString('language', language.code);
+  }
+}
+
+final languageProvider = NotifierProvider<LanguageNotifier, AppLanguage>(LanguageNotifier.new);
+
+/// The public lookup endpoint (the app's only API call).
+final lookupApiProvider = Provider<LookupApi>(
+    (ref) => LookupApi(ApiClient(baseUrl: apiBaseUrl, timeout: const Duration(seconds: 20))));
+
+/// State of one record lookup: idle (null), loading, the result, or an error
+/// (an [ApiException] the home screen turns into a friendly message).
+class LookupController extends AsyncNotifier<LookupResult?> {
+  /// Synchronous so the screen starts idle (AsyncData(null)), not loading.
+  @override
+  FutureOr<LookupResult?> build() => null;
+
+  Future<void> lookup({required String oscaId, required String birthDate}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+        () => ref.read(lookupApiProvider).lookup(oscaId: oscaId, birthDate: birthDate));
+  }
+
+  /// Back to idle (after showing the result, or when the user edits the form).
+  void reset() => state = const AsyncData(null);
+}
+
+final lookupProvider = AsyncNotifierProvider<LookupController, LookupResult?>(LookupController.new);

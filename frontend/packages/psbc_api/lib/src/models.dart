@@ -1,0 +1,276 @@
+// Models for the API responses. All values come from the backend; nothing here
+// has defaults that could be mistaken for real data.
+
+typedef Json = Map<String, dynamic>;
+
+String? _s(Object? v) => v == null ? null : '$v';
+int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+int? _iOrNull(Object? v) => v == null ? null : _i(v);
+bool _b(Object? v) => v == true;
+DateTime? _dt(Object? v) => v == null ? null : DateTime.tryParse('$v');
+List<Json> _list(Object? v) => v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : [];
+Map<String, int> _counts(Object? v) =>
+    v is Map ? v.map((k, value) => MapEntry('$k', _i(value))) : <String, int>{};
+
+class Profile {
+  Profile(this.json);
+  final Json json;
+  String get userId => json['user_id'] as String;
+  String get fullName => json['full_name'] as String? ?? '';
+  String get firstName => json['first_name'] as String? ?? fullName;
+  String get staffId => json['staff_id'] as String? ?? '';
+  String? get email => _s(json['email']);
+  String get role => json['role'] as String? ?? '';
+  String get roleLabel => json['role_label'] as String? ?? role;
+  bool get isAdmin => _b(json['is_admin']);
+  bool get mustChangePassword => _b(json['must_change_password']);
+  String get initials {
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+  }
+}
+
+class StaffMember extends Profile {
+  StaffMember(super.json);
+  bool get isActive => _b(json['is_active']);
+  DateTime? get lastLoginAt => _dt(json['last_login_at']);
+  DateTime? get lockedUntil => _dt(json['locked_until']);
+  DateTime? get createdAt => _dt(json['created_at']);
+}
+
+class Barangay {
+  Barangay(this.code, this.name);
+  final String code;
+  final String name;
+}
+
+class Meta {
+  Meta(Json json)
+      : barangays = _list(json['barangays']).map((b) => Barangay(b['code'] as String, b['name'] as String)).toList(),
+        statuses = (json['statuses'] as List? ?? []).map((e) => '$e').toList(),
+        verificationRequired = (json['statuses_requiring_verification'] as List? ?? []).map((e) => '$e').toList(),
+        currentQuarter = json['current_quarter'] as String? ?? '';
+  final List<Barangay> barangays;
+  final List<String> statuses;
+  final List<String> verificationRequired;
+  final String currentQuarter;
+
+  String barangayName(String? code) =>
+      barangays.firstWhere((b) => b.code == code, orElse: () => Barangay(code ?? '', code ?? '—')).name;
+}
+
+class DashboardSummary {
+  DashboardSummary(this.json);
+  final Json json;
+  String get quarter => json['quarter'] as String? ?? '';
+  int get totalRecords => _i(json['total_records']);
+  int get addedThisQuarter => _i(json['added_this_quarter']);
+  int get activePensioners => _i(json['active_pensioners']);
+  Map<String, int> get statusCounts => _counts(json['status_counts']);
+  int get representativeTotal => _i((json['representative_claims'] as Map?)?['total']);
+  int get awaitingDocumentCheck => _i((json['representative_claims'] as Map?)?['awaiting_document_check']);
+  int get flaggedTotal => _i((json['flagged'] as Map?)?['total']);
+  int get flaggedDuplicates => _i((json['flagged'] as Map?)?['duplicates']);
+  int get flaggedDeceased => _i((json['flagged'] as Map?)?['deceased_checks']);
+  int get flaggedOther => _i((json['flagged'] as Map?)?['other']);
+}
+
+class RecordRow {
+  RecordRow(this.json);
+  final Json json;
+  String get id => json['beneficiary_id'] as String;
+  String? get oscaId => _s(json['osca_id']);
+  String get displayName => _s(json['display_name']) ?? '—';
+  String get sortName => json['sort_name'] as String? ?? '';
+  String? get barangayCode => _s(json['barangay_code']);
+  String? get barangayName => _s(json['barangay_name']);
+  int? get age => _iOrNull(json['age']);
+  String get status => json['record_status'] as String? ?? '';
+  String? get reviewFlag => _s(json['review_flag']);
+  bool get payoutHold => _b(json['payout_hold']);
+  DateTime? get lastClaimAt => _dt(json['last_claim_at']);
+}
+
+class Paged<T> {
+  Paged(this.items, {required this.page, required this.totalPages, required this.total, this.counts = const {}});
+  final List<T> items;
+  final int page;
+  final int totalPages;
+  final int total;
+  final Map<String, int> counts;
+}
+
+/// The full record as shown in review/compare and the edit form.
+class RecordSummary {
+  RecordSummary(this.json);
+  final Json json;
+  String get id => json['beneficiary_id'] as String;
+  String? get oscaId => _s(json['osca_id']);
+  String get displayName => json['display_name'] as String? ?? '—';
+  String? get lastName => _s(json['last_name']);
+  String? get firstName => _s(json['first_name']);
+  String? get middleName => _s(json['middle_name']);
+  String? get suffix => _s(json['suffix']);
+  String? get birthDate => _s(json['birth_date']);
+  int? get age => _iOrNull(json['age']);
+  String? get sex => _s(json['sex']);
+  String? get civilStatus => _s(json['civil_status']);
+  String? get ncscRegNo => _s(json['ncsc_reg_no']);
+  String? get barangayName => _s(json['barangay_name']);
+  String get status => json['record_status'] as String? ?? '';
+  bool get payoutHold => _b(json['payout_hold']);
+  DateTime? get lastClaimAt => _dt(json['last_claim_at']);
+  DateTime? get createdAt => _dt(json['created_at']);
+}
+
+class RecordDetail {
+  RecordDetail(Json json)
+      : record = RecordSummary((json['record'] as Map).cast<String, dynamic>()),
+        rowVersion = _i(json['row_version']),
+        barangayCode = _s(json['barangay_code']),
+        history = _list(json['history']),
+        openFlags = _list(json['open_flags']).map(ReviewFlag.new).toList();
+  final RecordSummary record;
+  final int rowVersion;
+  final String? barangayCode;
+  final List<Json> history;
+  final List<ReviewFlag> openFlags;
+}
+
+class ReviewFlag {
+  ReviewFlag(this.json);
+  final Json json;
+  String get id => json['flag_id'] as String;
+  String get type => json['flag_type'] as String? ?? '';
+  String get status => json['status'] as String? ?? '';
+  String? get reason => _s(json['reason']);
+  String? get reportedBy => _s(json['reported_by']);
+  String? get pendingStatus => _s(json['pending_status']);
+  int? get matchScore => _iOrNull(json['match_score']);
+  bool get holdPayout => _b(json['hold_payout']);
+  DateTime? get raisedAt => _dt(json['raised_at']);
+  Map<String, String> get evidence =>
+      (json['evidence'] as Map?)?.map((k, v) => MapEntry('$k', '$v')) ?? <String, String>{};
+  RecordSummary? get beneficiary =>
+      json['beneficiary'] is Map ? RecordSummary((json['beneficiary'] as Map).cast<String, dynamic>()) : null;
+  RecordSummary? get related =>
+      json['related'] is Map ? RecordSummary((json['related'] as Map).cast<String, dynamic>()) : null;
+}
+
+class ProxyEntry {
+  ProxyEntry(this.json);
+  final Json json;
+  String get beneficiaryId => json['beneficiary_id'] as String;
+  String get repId => json['rep_id'] as String;
+  String get beneficiaryName => json['beneficiary_name'] as String? ?? '—';
+  String? get oscaId => _s(json['osca_id']);
+  String? get barangayName => _s(json['barangay_name']);
+  String? get condition => _s(json['beneficiary_condition']);
+  bool get homeVisit => _b(json['home_visit']);
+  String get repName => json['rep_name'] as String? ?? '—';
+  String? get relationship => _s(json['relationship']);
+  String get idMasked => json['id_masked'] as String? ?? '••••';
+  String get docLetter => json['doc_letter'] as String? ?? 'MISSING';
+  String get docId => json['doc_id'] as String? ?? 'MISSING';
+  String get docMed => json['doc_med'] as String? ?? 'MISSING';
+  String get verification => json['verification_status'] as String? ?? '';
+  // Restricted details (only from the audited details endpoint).
+  String? get idType => _s(json['id_type']);
+  String? get idLast4 => _s(json['id_number_last4']);
+  String? get authStatus => _s(json['auth_status']);
+  String? get validFrom => _s(json['valid_from']);
+  String? get validUntil => _s(json['valid_until']);
+  DateTime? get verifiedAt => _dt(json['verified_at']);
+  DateTime? get requestedAt => _dt(json['requested_at']);
+  String? get remarks => _s(json['remarks']);
+}
+
+class Schedule {
+  Schedule(this.json);
+  final Json json;
+  String get id => json['schedule_id'] as String;
+  String get title => json['title'] as String? ?? '';
+  String get quarter => json['year_quarter'] as String? ?? '';
+  String get date => json['payout_date'] as String? ?? '';
+  String get time => json['payout_time'] as String? ?? '';
+  String get venue => json['venue_name'] as String? ?? '';
+  String? get venueAddress => _s(json['venue_address']);
+  List<String> get barangayCodes => (json['barangay_codes'] as List? ?? []).map((e) => '$e').toList();
+  String get amount => json['amount'] as String? ?? '';
+  String? get instructions => _s(json['instructions']);
+  String get status => json['status'] as String? ?? '';
+  int get rowVersion => _i(json['row_version']);
+  DateTime? get updatedAt => _dt(json['updated_at']);
+}
+
+class BatchJob {
+  BatchJob(this.json);
+  final Json json;
+  String get id => json['batch_id'] as String;
+  String get type => json['job_type'] as String? ?? 'IMPORT';
+  String? get reportType => _s(json['report_type']);
+  String get fileName => json['file_name'] as String? ?? '';
+  String get status => json['status'] as String? ?? '';
+  String? get summary => _s(json['summary']);
+  DateTime? get createdAt => _dt(json['created_at']);
+  int? get totalRows => _iOrNull(json['total_rows']);
+  int? get validRows => _iOrNull(json['valid_rows']);
+  int? get errorRows => _iOrNull(json['error_rows']);
+  int? get duplicateRows => _iOrNull(json['duplicate_rows']);
+}
+
+class ImportRow {
+  ImportRow(this.json);
+  final Json json;
+  int get rowNumber => _i(json['row_number']);
+  String get status => json['status'] as String? ?? '';
+  Map<String, String> get values => (json['values'] as Map?)?.map((k, v) => MapEntry('$k', '$v')) ?? {};
+  List<String> get messages => (json['messages'] as List? ?? []).map((e) => '$e').toList();
+}
+
+class AuditEntry {
+  AuditEntry(this.json);
+  final Json json;
+  DateTime? get time => _dt(json['event_time']);
+  String get action => json['action'] as String? ?? '';
+  String get actorName => json['actor_name'] as String? ?? '';
+  String get actorStaffId => json['actor_staff_id'] as String? ?? '';
+  String get actorRole => json['actor_role'] as String? ?? '';
+  String get entityType => json['entity_type'] as String? ?? '';
+  String get entityId => json['entity_id'] as String? ?? '';
+  String get result => json['result'] as String? ?? '';
+  String? get ip => _s(json['ip_address']);
+  String? get after => _s(json['after']);
+  String? get before => _s(json['before']);
+}
+
+/// Public lookup result (senior citizen app).
+class LookupResult {
+  LookupResult(this.json);
+  final Json json;
+  String get fullName => json['full_name'] as String? ?? '';
+  String get oscaId => json['osca_id'] as String? ?? '';
+  String get barangay => json['barangay'] as String? ?? '';
+  int get age => _i(json['age']);
+  bool get eligible => _b(json['eligible']);
+  String get eligibilityReason => json['eligibility_reason'] as String? ?? '';
+  LookupPayout? get payout =>
+      json['payout'] is Map ? LookupPayout((json['payout'] as Map).cast<String, dynamic>()) : null;
+}
+
+class LookupPayout {
+  LookupPayout(this.json);
+  final Json json;
+  String get date => json['date'] as String? ?? '';
+  String get time => json['time'] as String? ?? '';
+  String get amount => json['amount'] as String? ?? '';
+  String get venueName => json['venue_name'] as String? ?? '';
+  String? get venueAddress => _s(json['venue_address']);
+  String? get instructions => _s(json['instructions']);
+  DateTime? get updatedAt => _dt(json['updated_at']);
+}
+
+List<Json> listOf(Object? v) => _list(v);
+int intOf(Object? v) => _i(v);
+Map<String, int> countsOf(Object? v) => _counts(v);

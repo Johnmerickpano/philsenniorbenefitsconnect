@@ -18,6 +18,8 @@ type Config struct {
 	ScyllaPassword       string
 	ScyllaConnectTimeout time.Duration
 	ScyllaNumConns       int
+	// ScyllaPinHost keeps all connections on the configured host (local Docker dev).
+	ScyllaPinHost bool
 
 	JWTAccessSecret   string
 	JWTRefreshSecret  string
@@ -26,6 +28,17 @@ type Config struct {
 	MaxFailedLogins   int
 	LockDuration      time.Duration
 	ActivationCodeTTL time.Duration
+
+	// Browser clients (OSCA web dashboard).
+	CORSAllowedOrigins []string
+	CookieSecure       bool
+
+	// Public record lookup (senior citizen app): wrong attempts per OSCA ID
+	// before a lockout (1 minute, then 5 minutes, then 1 hour).
+	LookupMaxPerOSCAID int
+
+	// LoginStatsPublic shows three city-wide totals on the sign-in page.
+	LoginStatsPublic bool
 }
 
 func Load() (Config, error) {
@@ -93,8 +106,34 @@ func Load() (Config, error) {
 		}
 	}
 
+	lookupMax, err := positiveIntEnv("LOOKUP_MAX_PER_OSCA_ID", 5)
+	if err != nil {
+		return Config{}, err
+	}
+
+	var origins []string
+	for _, origin := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
+		if origin = strings.TrimRight(strings.TrimSpace(origin), "/"); origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+
+	appEnv := getEnv("APP_ENV", "development")
+	// Secure cookies everywhere except local development over plain http.
+	cookieSecure := appEnv != "development"
+	if raw := strings.TrimSpace(os.Getenv("COOKIE_SECURE")); raw != "" {
+		cookieSecure, err = strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("COOKIE_SECURE must be true or false")
+		}
+	}
+
 	return Config{
-		AppEnv:               getEnv("APP_ENV", "development"),
+		CORSAllowedOrigins:   origins,
+		CookieSecure:         cookieSecure,
+		LookupMaxPerOSCAID:   lookupMax,
+		LoginStatsPublic:     !strings.EqualFold(os.Getenv("LOGIN_STATS_PUBLIC"), "false"),
+		AppEnv:               appEnv,
 		HTTPAddr:             getEnv("HTTP_ADDR", ":8080"),
 		ScyllaHosts:          hosts,
 		ScyllaPort:           port,
@@ -103,6 +142,7 @@ func Load() (Config, error) {
 		ScyllaPassword:       os.Getenv("SCYLLA_PASSWORD"),
 		ScyllaConnectTimeout: timeout,
 		ScyllaNumConns:       numConns,
+		ScyllaPinHost:        strings.EqualFold(os.Getenv("SCYLLA_PIN_HOST"), "true"),
 		JWTAccessSecret:      accessSecret,
 		JWTRefreshSecret:     refreshSecret,
 		AccessTokenTTL:       time.Duration(accessMinutes) * time.Minute,

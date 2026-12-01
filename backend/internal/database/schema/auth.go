@@ -21,6 +21,7 @@ const (
 type User struct {
 	UserID             gocql.UUID  `json:"user_id"`
 	Username           string      `json:"username"`
+	StaffID            *string     `json:"staff_id,omitempty"`
 	PasswordHash       string      `json:"-"`
 	UserRole           UserRole    `json:"user_role"`
 	FullName           string      `json:"full_name"`

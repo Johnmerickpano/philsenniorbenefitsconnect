@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/config"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/testutil"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database/schema"
 	"github.com/gocql/gocql"
@@ -17,7 +17,7 @@ func TestListByBarangayPaginationIntegration(t *testing.T) {
 		t.Skip("set PSBC_INTEGRATION_TEST=1 to run ScyllaDB integration tests")
 	}
 
-	cfg, err := config.Load()
+	cfg, err := testutil.IntegrationConfig()
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestListByStatusPaginationIntegration(t *testing.T) {
 		t.Skip("set PSBC_INTEGRATION_TEST=1 to run ScyllaDB integration tests")
 	}
 
-	cfg, err := config.Load()
+	cfg, err := testutil.IntegrationConfig()
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}

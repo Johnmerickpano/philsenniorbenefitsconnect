@@ -1,0 +1,182 @@
+import 'dart:typed_data';
+
+import 'client.dart';
+import 'models.dart';
+
+/// Typed endpoints used by the OSCA dashboard.
+class PsbcApi {
+  PsbcApi(this.client);
+  final ApiClient client;
+
+  // --- Session ---
+  Future<Profile> login(String identifier, String password, {bool remember = false}) async {
+    final json = await client.post('/api/v1/auth/login', {'username': identifier, 'password': password, 'remember': remember});
+    return Profile((json['user'] as Map).cast<String, dynamic>());
+  }
+
+  /// Public city-wide totals for the sign-in page (null when disabled).
+  Future<Map<String, int>?> loginStats() async {
+    try {
+      return countsOf(await client.get('/api/v1/public/login-stats'));
+    } on ApiException {
+      return null;
+    }
+  }
+
+  Future<Profile> me() async => Profile((await client.get('/api/v1/auth/me') as Map).cast<String, dynamic>());
+
+  Future<void> logout() => client.post('/api/v1/auth/logout');
+
+  Future<Profile> changePassword(String current, String next) async => Profile(
+      (await client.post('/api/v1/auth/change-password', {'current_password': current, 'new_password': next}) as Map)
+          .cast<String, dynamic>());
+
+  // --- Reference & dashboard ---
+  Future<Meta> meta() async => Meta((await client.get('/api/v1/meta') as Map).cast<String, dynamic>());
+
+  Future<DashboardSummary> summary() async =>
+      DashboardSummary((await client.get('/api/v1/dashboard/summary') as Map).cast<String, dynamic>());
+
+  Future<List<Json>> search(String q) async => listOf((await client.get('/api/v1/search', {'q': q}))['data']);
+
+  // --- Records ---
+  Future<Paged<RecordRow>> records({String? status, String? barangay, int page = 1, int pageSize = 25}) async {
+    final json = await client.get(
+        '/api/v1/registry', {'status': status, 'barangay': barangay, 'page': page, 'page_size': pageSize});
+    return Paged(listOf(json['data']).map(RecordRow.new).toList(),
+        page: intOf(json['page']),
+        totalPages: intOf(json['total_pages']),
+        total: intOf(json['total']),
+        counts: countsOf(json['counts']));
+  }
+
+  Future<RecordDetail> record(String id) async =>
+      RecordDetail((await client.get('/api/v1/registry/$id') as Map).cast<String, dynamic>());
+
+  Future<Json> createRecord(Json form) async => (await client.post('/api/v1/registry', form) as Map).cast();
+
+  Future<Json> updateRecord(String id, Json form) async =>
+      (await client.put('/api/v1/registry/$id', form) as Map).cast();
+
+  /// Returns {applied, queued, flag_id?}.
+  Future<Json> changeStatus(String id, String status, {String remarks = '', String reportedBy = ''}) async =>
+      (await client.post('/api/v1/beneficiaries/$id/status',
+              {'status': status, 'remarks': remarks, 'reported_by': reportedBy}) as Map)
+          .cast();
+
+  // --- Review queue ---
+  Future<(List<ReviewFlag>, int)> flags({String? type, int? limit}) async {
+    final json = await client.get('/api/v1/review/flags', {'type': type, 'limit': limit});
+    return (listOf(json['data']).map(ReviewFlag.new).toList(), intOf(json['total']));
+  }
+
+  Future<int> openFlagCount() async => intOf((await client.get('/api/v1/review/counts'))['total']);
+
+  Future<ReviewFlag> decide(String flagId, String action, {String? keepId, String remarks = ''}) async =>
+      ReviewFlag((await client.post('/api/v1/review/flags/$flagId/decision',
+              {'action': action, 'keep_beneficiary_id': keepId, 'remarks': remarks}) as Map)
+          .cast());
+
+  Future<ReviewFlag> setEvidence(String flagId, Map<String, String> evidence) async => ReviewFlag(
+      (await client.patch('/api/v1/review/flags/$flagId/evidence', {'evidence': evidence}) as Map).cast());
+
+  Future<ReviewFlag> holdPayout(String flagId, bool hold) async =>
+      ReviewFlag((await client.post('/api/v1/review/flags/$flagId/hold-payout', {'hold': hold}) as Map).cast());
+
+  // --- Proxy registry ---
+  Future<Paged<ProxyEntry>> proxies({String? status, int page = 1, int pageSize = 25}) async {
+    final json = await client.get('/api/v1/proxies', {'status': status, 'page': page, 'page_size': pageSize});
+    return Paged(listOf(json['data']).map(ProxyEntry.new).toList(),
+        page: intOf(json['page']),
+        totalPages: intOf(json['total_pages']),
+        total: intOf(json['total']),
+        counts: countsOf(json['counts']));
+  }
+
+  /// Restricted: audit-logged on the server.
+  Future<ProxyEntry> proxyDetails(String beneficiaryId, String repId) async =>
+      ProxyEntry((await client.get('/api/v1/proxies/$beneficiaryId/$repId') as Map).cast());
+
+  Future<Json> registerProxy(Json form) async => (await client.post('/api/v1/proxies', form) as Map).cast();
+
+  Future<ProxyEntry> updateProxy(String beneficiaryId, String repId, Json changes) async =>
+      ProxyEntry((await client.patch('/api/v1/proxies/$beneficiaryId/$repId', changes) as Map).cast());
+
+  // --- Payout schedules ---
+  Future<List<Schedule>> schedules(String quarter) async =>
+      listOf((await client.get('/api/v1/payouts', {'quarter': quarter}))['data']).map(Schedule.new).toList();
+
+  Future<(Schedule, Map<String, int>)> schedule(String id) async {
+    final json = await client.get('/api/v1/payouts/$id');
+    return (Schedule((json['schedule'] as Map).cast()), countsOf(json['claims']));
+  }
+
+  Future<Schedule> createSchedule(Json form) async => Schedule((await client.post('/api/v1/payouts', form) as Map).cast());
+  Future<Schedule> updateSchedule(String id, Json form) async =>
+      Schedule((await client.put('/api/v1/payouts/$id', form) as Map).cast());
+  Future<Schedule> publishSchedule(String id) async =>
+      Schedule((await client.post('/api/v1/payouts/$id/publish') as Map).cast());
+  Future<Schedule> cancelSchedule(String id) async =>
+      Schedule((await client.post('/api/v1/payouts/$id/cancel') as Map).cast());
+  Future<Map<String, int>> recordClaim(String id, String oscaId, String method) async =>
+      countsOf((await client.post('/api/v1/payouts/$id/claims', {'osca_id': oscaId, 'method': method}))['claims']);
+
+  // --- Excel batch & reports ---
+  Future<(BatchJob, List<ImportRow>)> uploadMasterlist(String fileName, Uint8List bytes) async {
+    final json = await client.upload('/api/v1/imports', 'file', fileName, bytes);
+    return (BatchJob((json['job'] as Map).cast()), listOf(json['problems']).map(ImportRow.new).toList());
+  }
+
+  Future<(BatchJob, List<ImportRow>, int)> importBatch(String id, {String? status, int page = 1}) async {
+    final json = await client.get('/api/v1/imports/$id', {'status': status, 'page': page});
+    return (
+      BatchJob((json['job'] as Map).cast()),
+      listOf(json['rows']).map(ImportRow.new).toList(),
+      intOf(json['total_pages'])
+    );
+  }
+
+  Future<BatchJob> confirmImport(String id, {required bool includeDuplicates}) async => BatchJob(
+      ((await client.post('/api/v1/imports/$id/confirm', {'include_duplicates': includeDuplicates}))['job'] as Map)
+          .cast());
+
+  Future<void> cancelImport(String id) => client.post('/api/v1/imports/$id/cancel');
+
+  Future<List<BatchJob>> batchJobs({int limit = 10}) async =>
+      listOf((await client.get('/api/v1/batch-jobs', {'limit': limit}))['data']).map(BatchJob.new).toList();
+
+  Future<DownloadedFile> export(String type, {String? quarter, String? status}) =>
+      client.download('/api/v1/exports/$type', {'quarter': quarter, 'status': status});
+
+  Future<DownloadedFile> importTemplate() => client.download('/api/v1/imports/template');
+
+  // --- Administration ---
+  Future<(List<AuditEntry>, String)> audit(String date, {String? cursor}) async {
+    final json = await client.get('/api/v1/audit', {'date': date, 'cursor': cursor, 'page_size': 50});
+    return (listOf(json['data']).map(AuditEntry.new).toList(), json['next_cursor'] as String? ?? '');
+  }
+
+  Future<List<StaffMember>> staff() async =>
+      listOf((await client.get('/api/v1/staff'))['data']).map(StaffMember.new).toList();
+  Future<StaffMember> createStaff(Json form) async =>
+      StaffMember((await client.post('/api/v1/staff', form) as Map).cast());
+  Future<StaffMember> updateStaff(String id, Json changes) async =>
+      StaffMember((await client.patch('/api/v1/staff/$id', changes) as Map).cast());
+  /// Permanently deletes an account created by mistake. The server refuses
+  /// (409) when the account has recorded work; deactivate those instead.
+  Future<void> deleteStaff(String id) => client.delete('/api/v1/staff/$id');
+  Future<void> resetStaffPassword(String id, String temporaryPassword) =>
+      client.post('/api/v1/staff/$id/reset-password', {'temporary_password': temporaryPassword});
+
+  Future<Json> settings() async => (await client.get('/api/v1/settings') as Map).cast();
+  Future<Json> saveSettings(Json value) async => (await client.put('/api/v1/settings', value) as Map).cast();
+}
+
+/// The senior citizen app's only endpoint: public, read-only lookup.
+class LookupApi {
+  LookupApi(this.client);
+  final ApiClient client;
+
+  Future<LookupResult> lookup({required String oscaId, required String birthDate}) async => LookupResult(
+      (await client.post('/api/v1/public/lookup', {'osca_id': oscaId, 'birth_date': birthDate}) as Map).cast());
+}

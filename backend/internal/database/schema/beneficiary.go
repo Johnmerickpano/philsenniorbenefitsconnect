@@ -17,7 +17,19 @@ const (
 	BeneficiaryInactive            BeneficiaryStatus = "INACTIVE"
 	BeneficiaryForReview           BeneficiaryStatus = "FOR_REVIEW"
 	BeneficiaryArchived            BeneficiaryStatus = "ARCHIVED"
+
+	// Statuses used by the OSCA dashboard (migration 010).
+	BeneficiaryBedriddenProxy BeneficiaryStatus = "BEDRIDDEN_PROXY"
+	BeneficiaryDeceased       BeneficiaryStatus = "DECEASED"
+	BeneficiaryTransferred    BeneficiaryStatus = "TRANSFERRED"
 )
+
+// AllBeneficiaryStatuses lists every valid record status.
+var AllBeneficiaryStatuses = []BeneficiaryStatus{
+	BeneficiaryActive, BeneficiaryBedriddenProxy, BeneficiaryDeceased, BeneficiaryTransferred,
+	BeneficiaryPendingVerification, BeneficiaryVerified, BeneficiaryInactive,
+	BeneficiaryForReview, BeneficiaryArchived,
+}
 
 // Beneficiary represents the primary beneficiary record.
 type Beneficiary struct {
@@ -32,6 +44,10 @@ type Beneficiary struct {
 	Sex            *string           `json:"sex,omitempty"`
 	BarangayCode   *string           `json:"barangay_code,omitempty"`
 	BarangayName   *string           `json:"barangay_name,omitempty"`
+	CivilStatus    *string           `json:"civil_status,omitempty"`
+	NCSCRegNo      *string           `json:"ncsc_reg_no,omitempty"`
+	PayoutHold     *bool             `json:"payout_hold,omitempty"`
+	LastClaimAt    *time.Time        `json:"last_claim_at,omitempty"`
 	RecordStatus   BeneficiaryStatus `json:"record_status"`
 	LastVerifiedAt *time.Time        `json:"last_verified_at,omitempty"`
 	LastVerifiedBy *gocql.UUID       `json:"last_verified_by,omitempty"`

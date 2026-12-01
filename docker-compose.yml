@@ -1,6 +1,6 @@
-# PhilSenior Benefits Connect - development environment (M0)
+# PhilSenior Benefits Connect - development environment
 # Start ScyllaDB only:        docker compose up -d
-# Start ScyllaDB + backend:   docker compose --profile backend up -d --build   (available from M2)
+# Start ScyllaDB + backend:   docker compose --profile backend up -d --build
 
 services:
   scylla:
@@ -15,7 +15,10 @@ services:
       --developer-mode 1
       --api-address 0.0.0.0
     ports:
-      - "${SCYLLA_HOST_PORT}:9042"
+      # Only this computer may connect (127.0.0.1). Without the address Docker opens the
+      # port on every network, so anyone on the same Wi-Fi could read or change the data.
+      # The backend reaches ScyllaDB over the internal psbc-net network, not this port.
+      - "127.0.0.1:${SCYLLA_HOST_PORT}:9042"
     volumes:
       - scylla_data:/var/lib/scylla
     networks:
@@ -44,7 +47,7 @@ services:
       SCYLLA_REPLICATION_FACTOR: ${SCYLLA_REPLICATION_FACTOR}
     entrypoint: ["/bin/bash", "/init-keyspace.sh"]
 
-  # Backend is added in M2. Profile keeps it out of `docker compose up -d` until then.
+  # API. The profile keeps it out of a plain `docker compose up -d`.
   backend:
     profiles: ["backend"]
     build:

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"net"
 
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/config"
 	"github.com/gocql/gocql"
@@ -28,6 +29,21 @@ func NewScyllaSession(cfg config.Config) (*gocql.Session, error) {
 	cluster.Timeout = cfg.ScyllaConnectTimeout
 	cluster.ConnectTimeout = cfg.ScyllaConnectTimeout
 	cluster.NumConns = cfg.ScyllaNumConns
+
+	// Local development against Scylla in Docker: the node advertises its
+	// container IP, which the host cannot reach. Pin every connection to the
+	// configured address instead (single-node dev only).
+	if cfg.ScyllaPinHost {
+		pinned := cfg.ScyllaHosts[0]
+		cluster.DisableInitialHostLookup = true
+		cluster.AddressTranslator = gocql.AddressTranslatorFunc(func(_ net.IP, port int) (net.IP, int) {
+			ips, err := net.LookupIP(pinned)
+			if err != nil || len(ips) == 0 {
+				return net.ParseIP(pinned), cfg.ScyllaPort
+			}
+			return ips[0], cfg.ScyllaPort
+		})
+	}
 
 	if cfg.ScyllaUsername != "" {
 		cluster.Authenticator = gocql.PasswordAuthenticator{

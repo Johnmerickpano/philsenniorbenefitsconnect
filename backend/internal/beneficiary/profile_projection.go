@@ -8,11 +8,13 @@ import (
 	"github.com/gocql/gocql"
 )
 
+// readReviewFlag returns the open review flag type stored on the listing rows.
+// The city-wide listing always exists, even for records without a barangay.
 func (r *Repository) readReviewFlag(
 	ctx context.Context,
 	current *schema.Beneficiary,
 ) (*string, error) {
-	if current == nil || current.BarangayCode == nil {
+	if current == nil {
 		return nil, nil
 	}
 
@@ -21,11 +23,11 @@ func (r *Repository) readReviewFlag(
 
 	err := r.session.Query(
 		`SELECT review_flag
-FROM beneficiaries_by_barangay
-WHERE barangay_code = ?
+FROM beneficiaries_city
+WHERE city_code = ?
 AND sort_name = ?
 AND beneficiary_id = ?`,
-		*current.BarangayCode,
+		CityCode,
 		sortName,
 		current.BeneficiaryID,
 	).WithContext(ctx).Scan(&reviewFlag)
@@ -46,7 +48,7 @@ func containsPrefix(prefixes []string, target string) bool {
 	return false
 }
 
-// addProfileProjectionStatements updates listing and search projections.
+// addProfileProjectionStatements updates listing, duplicate and search projections.
 // Existing primary keys are updated in place; obsolete keys are deleted.
 func addProfileProjectionStatements(
 	batch *gocql.Batch,
@@ -54,6 +56,10 @@ func addProfileProjectionStatements(
 	updated *schema.Beneficiary,
 	reviewFlag *string,
 ) {
+	addListingDeletes(batch, current, updated)
+	addListingUpserts(batch, updated, reviewFlag)
+	addDuplicateIndexStatements(batch, current, updated)
+
 	oldBarangay := optionalStringValue(current.BarangayCode)
 	oldSortName := optionalStringValue(current.SortName)
 	newBarangay := optionalStringValue(updated.BarangayCode)
@@ -61,35 +67,6 @@ func addProfileProjectionStatements(
 
 	oldHasBarangay := current.BarangayCode != nil
 	newHasBarangay := updated.BarangayCode != nil
-
-	listingKeyChanged := oldHasBarangay &&
-		(!newHasBarangay ||
-			oldBarangay != newBarangay ||
-			oldSortName != newSortName)
-
-	if listingKeyChanged {
-		batch.Query(
-			`DELETE FROM beneficiaries_by_barangay
-WHERE barangay_code = ?
-AND sort_name = ?
-AND beneficiary_id = ?`,
-			oldBarangay,
-			oldSortName,
-			current.BeneficiaryID,
-		)
-
-		batch.Query(
-			`DELETE FROM beneficiaries_by_status
-WHERE record_status = ?
-AND barangay_code = ?
-AND sort_name = ?
-AND beneficiary_id = ?`,
-			string(current.RecordStatus),
-			oldBarangay,
-			oldSortName,
-			current.BeneficiaryID,
-		)
-	}
 
 	newPrefixes := nameSearchPrefixes(updated)
 
@@ -121,38 +98,6 @@ AND beneficiary_id = ?`,
 	}
 
 	name := displayName(updated)
-
-	batch.Query(
-		`INSERT INTO beneficiaries_by_barangay (
-barangay_code, sort_name, beneficiary_id, osca_id,
-display_name, birth_date, record_status, review_flag, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		newBarangay,
-		newSortName,
-		updated.BeneficiaryID,
-		updated.OSCAID,
-		name,
-		updated.BirthDate,
-		string(updated.RecordStatus),
-		reviewFlag,
-		updated.UpdatedAt,
-	)
-
-	batch.Query(
-		`INSERT INTO beneficiaries_by_status (
-record_status, barangay_code, sort_name, beneficiary_id,
-osca_id, display_name, birth_date, review_flag, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		string(updated.RecordStatus),
-		newBarangay,
-		newSortName,
-		updated.BeneficiaryID,
-		updated.OSCAID,
-		name,
-		updated.BirthDate,
-		reviewFlag,
-		updated.UpdatedAt,
-	)
 
 	for _, prefix := range newPrefixes {
 		batch.Query(
