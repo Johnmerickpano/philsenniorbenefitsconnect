@@ -5,6 +5,7 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../ui.dart';
+import '../widgets/change_password_dialog.dart';
 
 /// Admin only (route guard + API role check): create, deactivate and assign roles.
 class StaffPage extends ConsumerWidget {
@@ -69,7 +70,32 @@ class StaffPage extends ConsumerWidget {
                   ],
                 ),
                 m.userId == me?.userId
-                    ? Text(context.tr('You'), style: t.bodySmall)
+                    // Your own row: only "Change my password" (no role change, deactivation
+                    // or deletion of yourself, so an administrator cannot lock themselves out).
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(context.tr('You'), style: t.bodySmall),
+                          PopupMenuButton<String>(
+                            useRootNavigator: true,
+                            tooltip: context.tr('Manage'),
+                            icon: const Icon(Icons.more_horiz),
+                            onSelected: (_) => showChangeOwnPasswordDialog(context),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 'own-password',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.lock_reset_rounded, size: 18),
+                                    const SizedBox(width: 10),
+                                    Text(context.tr('Change my password')),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
                     : PopupMenuButton<String>(
                         // Over the whole window, so clicking the sidebar or top bar closes it.
                         useRootNavigator: true,

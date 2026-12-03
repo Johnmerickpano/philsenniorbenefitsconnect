@@ -235,3 +235,32 @@ func (l *Logger) ListDay(
 	}
 	return entries, next, nil
 }
+
+// ListEntity returns up to limit events recorded against one entity, newest first.
+// (audit_by_entity has no IP address column; ListDay includes it.)
+func (l *Logger) ListEntity(ctx context.Context, entityType, entityID string, limit int) ([]Entry, error) {
+	if l == nil || l.session == nil {
+		return nil, errors.New("audit logger is not initialized")
+	}
+	iter := l.session.Query(`SELECT event_id, event_time, actor_id, actor_role, action, result, before_json, after_json
+ FROM audit_by_entity WHERE entity_type = ? AND entity_id = ? LIMIT ?`, entityType, entityID, limit).WithContext(ctx).Iter()
+	entries := make([]Entry, 0, limit)
+	var (
+		eventID, actorID          gocql.UUID
+		eventTime                 time.Time
+		actorRole, action, result string
+		beforeJSON, afterJSON     *string
+	)
+	for iter.Scan(&eventID, &eventTime, &actorID, &actorRole, &action, &result, &beforeJSON, &afterJSON) {
+		entries = append(entries, Entry{
+			EventID: eventID.String(), EventTime: eventTime, ActorID: actorID.String(), ActorRole: actorRole,
+			Action: action, EntityType: entityType, EntityID: entityID, Result: result,
+			Before: beforeJSON, After: afterJSON,
+		})
+		beforeJSON, afterJSON = nil, nil
+	}
+	if err := iter.Close(); err != nil {
+		return nil, fmt.Errorf("list entity audit events: %w", err)
+	}
+	return entries, nil
+}

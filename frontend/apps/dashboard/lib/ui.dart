@@ -46,7 +46,7 @@ void _show(ScaffoldMessengerState? messenger, String message, {bool error = fals
             Expanded(child: Text(message, style: const TextStyle(fontSize: 13.5, height: 1.35))),
           ],
         ),
-        backgroundColor: error ? PsbcColors.danger : PsbcColors.primaryInk,
+        backgroundColor: error ? PsbcColors.danger : PsbcColors.panel,
       ),
     );
 }

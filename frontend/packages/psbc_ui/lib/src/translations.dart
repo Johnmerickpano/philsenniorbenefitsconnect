@@ -20,9 +20,9 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.ceb: 'Isulat o i-scan ang imong OSCA ID aron makita ang imong rekord.',
     AppLanguage.fil: 'Ilagay o i-scan ang iyong OSCA ID para makita ang iyong rekord.',
   },
-  'The number printed on your OSCA ID card': {
-    AppLanguage.ceb: 'Ang numero nga naimprinta sa imong OSCA ID card',
-    AppLanguage.fil: 'Ang numerong nakalimbag sa iyong OSCA ID card',
+  'The Control No. on your OSCA ID card': {
+    AppLanguage.ceb: 'Ang Control No. sa imong OSCA ID card',
+    AppLanguage.fil: 'Ang Control No. sa iyong OSCA ID card',
   },
   'Select your birth date': {
     AppLanguage.ceb: 'Pilia ang imong adlaw nga natawhan',
@@ -38,10 +38,7 @@ const Map<String, Map<AppLanguage, String>> translations = {
   },
   'OSCA ID number': {AppLanguage.ceb: 'Numero sa OSCA ID', AppLanguage.fil: 'Numero ng OSCA ID'},
   'Enter your OSCA ID': {AppLanguage.ceb: 'Isulat ang imong OSCA ID', AppLanguage.fil: 'Ilagay ang iyong OSCA ID'},
-  'Scan OSCA ID / QR code': {
-    AppLanguage.ceb: 'I-scan ang OSCA ID / QR code',
-    AppLanguage.fil: 'I-scan ang OSCA ID / QR code',
-  },
+  'Scan OSCA ID card': {AppLanguage.ceb: 'I-scan ang OSCA ID card', AppLanguage.fil: 'I-scan ang OSCA ID card'},
   'Birth date': {AppLanguage.ceb: 'Petsa sa pagkatawo', AppLanguage.fil: 'Petsa ng kapanganakan'},
   'Month': {AppLanguage.ceb: 'Bulan', AppLanguage.fil: 'Buwan'},
   'Day': {AppLanguage.ceb: 'Adlaw', AppLanguage.fil: 'Araw'},
@@ -74,9 +71,9 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.ceb: 'Ayaw ipaambit ang imong OSCA ID o personal nga impormasyon sa ubang tawo.',
     AppLanguage.fil: 'Huwag ibahagi ang iyong OSCA ID o personal na impormasyon sa ibang tao.',
   },
-  'Please enter your OSCA ID, or scan the QR code on your OSCA ID card.': {
-    AppLanguage.ceb: 'Palihug isulat ang imong OSCA ID, o i-scan ang QR code sa imong OSCA ID card.',
-    AppLanguage.fil: 'Pakilagay ang iyong OSCA ID, o i-scan ang QR code sa iyong OSCA ID card.',
+  'Please enter your OSCA ID, or scan your OSCA ID card.': {
+    AppLanguage.ceb: 'Palihug isulat ang imong OSCA ID, o i-scan ang imong OSCA ID card.',
+    AppLanguage.fil: 'Pakilagay ang iyong OSCA ID, o i-scan ang iyong OSCA ID card.',
   },
   'Please choose your birth month, day and year.': {
     AppLanguage.ceb: 'Palihug pilia ang bulan, adlaw ug tuig sa imong pagkatawo.',
@@ -171,22 +168,28 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.ceb: 'Medical Certificate (kung gikinahanglan)',
     AppLanguage.fil: 'Medical Certificate (kung kinakailangan)',
   },
-  'Point the camera at the QR code on your OSCA ID card.': {
-    AppLanguage.ceb: 'Itutok ang camera sa QR code sa imong OSCA ID card.',
-    AppLanguage.fil: 'Itutok ang camera sa QR code ng iyong OSCA ID card.',
+  'Scan your OSCA ID card': {
+    AppLanguage.ceb: 'I-scan ang imong OSCA ID card',
+    AppLanguage.fil: 'I-scan ang iyong OSCA ID card',
   },
-  'Camera permission is needed to scan': {
-    AppLanguage.ceb: 'Kinahanglan ang pagtugot sa camera aron maka-scan',
-    AppLanguage.fil: 'Kailangan ang pahintulot sa camera para makapag-scan',
+  'Starting the camera…': {AppLanguage.ceb: 'Gisugdan ang camera…', AppLanguage.fil: 'Binubuksan ang camera…'},
+  'Point the camera at the front of your OSCA ID card.': {
+    AppLanguage.ceb: 'Itutok ang camera sa atubangan sa imong OSCA ID card.',
+    AppLanguage.fil: 'Itutok ang camera sa harap ng iyong OSCA ID card.',
   },
-  'The camera could not be started': {
-    AppLanguage.ceb: 'Dili ma-abli ang camera',
-    AppLanguage.fil: 'Hindi mabuksan ang camera',
+  'Hold the card steady inside the frame…': {
+    AppLanguage.ceb: 'Ayaw lihoka ang card sulod sa kahon…',
+    AppLanguage.fil: 'Huwag igalaw ang card sa loob ng kahon…',
   },
-  'You can type your OSCA ID instead. Go back and enter it in the box.': {
-    AppLanguage.ceb: 'Mahimo nimong isulat na lang ang imong OSCA ID. Balik ug isulat kini sa kahon.',
-    AppLanguage.fil: 'Maaari mong i-type na lang ang iyong OSCA ID. Bumalik at ilagay ito sa kahon.',
+  'Camera permission is off. Allow the camera in your phone settings, or type your OSCA ID instead.': {
+    AppLanguage.ceb: 'Gipalong ang pagtugot sa camera. Tugoti ang camera sa settings sa imong telepono, o isulat na lang ang imong OSCA ID.',
+    AppLanguage.fil: 'Naka-off ang pahintulot sa camera. Payagan ang camera sa settings ng iyong telepono, o i-type na lang ang iyong OSCA ID.',
   },
+  'The camera is not available. Please type your OSCA ID instead.': {
+    AppLanguage.ceb: 'Dili magamit ang camera. Palihug isulat na lang ang imong OSCA ID.',
+    AppLanguage.fil: 'Hindi magamit ang camera. Pakisulat na lang ang iyong OSCA ID.',
+  },
+  'Type it instead': {AppLanguage.ceb: 'Isulat na lang', AppLanguage.fil: 'I-type na lang'},
   'Flashlight': {AppLanguage.ceb: 'Suga', AppLanguage.fil: 'Flashlight'},
   'Change language': {AppLanguage.ceb: 'Usba ang pinulongan', AppLanguage.fil: 'Palitan ang wika'},
   'Barangay': {AppLanguage.ceb: 'Barangay', AppLanguage.fil: 'Barangay'},
@@ -309,5 +312,82 @@ const Map<String, Map<AppLanguage, String>> translations = {
   'Every sign-in, import and export is logged to your staff ID.': {
     AppLanguage.ceb: 'Ang matag pagsulod, import ug export girekord sa imong staff ID.',
     AppLanguage.fil: 'Ang bawat pag-sign in, import at export ay nakatala sa iyong staff ID.',
+  },
+  // ---------- Senior citizen app: privacy notice ----------
+  'How we protect your data': {
+    AppLanguage.ceb: 'Unsaon namo pagpanalipod sa imong datos',
+    AppLanguage.fil: 'Paano namin pinoprotektahan ang iyong datos',
+  },
+  'Back': {AppLanguage.ceb: 'Balik', AppLanguage.fil: 'Bumalik'},
+  'Only you can see your record': {
+    AppLanguage.ceb: 'Ikaw ra ang makakita sa imong rekord',
+    AppLanguage.fil: 'Ikaw lang ang makakakita ng iyong rekord',
+  },
+  'The app shows your record only when you enter both your OSCA ID and your birth date.': {
+    AppLanguage.ceb:
+        'Ipakita lang sa app ang imong rekord kung isulod nimo ang imong OSCA ID ug ang imong adlaw nga natawhan.',
+    AppLanguage.fil: 'Ipinapakita lang ng app ang iyong rekord kapag inilagay mo ang iyong OSCA ID at ang iyong petsa ng kapanganakan.',
+  },
+  'Guessing is blocked': {AppLanguage.ceb: 'Dili mahimo ang pagtag-an', AppLanguage.fil: 'Hinaharang ang panghuhula'},
+  'After several wrong tries, the lookup for that OSCA ID is paused for a while, so no one can guess your birth date.':
+      {
+        AppLanguage.ceb: 'Human sa pipila ka sayop nga pagsulay, hunongon una ang pagpangita para sa maong OSCA ID, aron walay makatag-an sa imong adlaw nga natawhan.',
+        AppLanguage.fil: 'Pagkatapos ng ilang maling subok, pansamantalang ihihinto ang paghahanap para sa OSCA ID na iyon, para walang makahula ng iyong petsa ng kapanganakan.',
+      },
+  'We show only what you need': {
+    AppLanguage.ceb: 'Ipakita lang namo ang imong kinahanglan',
+    AppLanguage.fil: 'Ipinapakita lang namin ang kailangan mo',
+  },
+  'The app shows your name, barangay, age, eligibility and payout schedule. It never shows your full address or ID numbers of your representative.':
+      {
+        AppLanguage.ceb: 'Ipakita sa app ang imong ngalan, barangay, edad, pagka-kwalipikado ug iskedyul sa payout. Dili gyud niini ipakita ang imong kompletong adres o ang mga numero sa ID sa imong representante.',
+        AppLanguage.fil: 'Ipinapakita ng app ang iyong pangalan, barangay, edad, pagiging kwalipikado at iskedyul ng payout. Hindi nito kailanman ipinapakita ang iyong buong address o ang mga numero ng ID ng iyong kinatawan.',
+      },
+  'Your record is not saved on this phone': {
+    AppLanguage.ceb: 'Wala gitipigan ang imong rekord niining telepono',
+    AppLanguage.fil: 'Hindi naka-save ang iyong rekord sa teleponong ito',
+  },
+  'The app only remembers your chosen language and a short code that tells it when your payout schedule changes. It does not keep your name, birth date or record.':
+      {
+        AppLanguage.ceb: 'Ang app nahinumdom lang sa imong pinili nga pinulongan ug sa usa ka mubo nga code nga mosulti niini kung mausab ang imong iskedyul sa payout. Dili niini tipigan ang imong ngalan, adlaw nga natawhan o rekord.',
+        AppLanguage.fil: 'Ang naaalala lang ng app ay ang wikang pinili mo at isang maikling code na nagsasabi kung nagbago ang iyong iskedyul ng payout. Hindi nito itinatago ang iyong pangalan, petsa ng kapanganakan o rekord.',
+      },
+  'Kept by the OSCA office': {
+    AppLanguage.ceb: 'Gitipigan sa opisina sa OSCA',
+    AppLanguage.fil: 'Iniingatan ng opisina ng OSCA',
+  },
+  'Your information is kept by the Office for Senior Citizens Affairs of Oroquieta City and is protected under the Data Privacy Act of 2012 (Republic Act No. 10173).':
+      {
+        AppLanguage.ceb: 'Ang imong impormasyon gitipigan sa Office for Senior Citizens Affairs sa Oroquieta City ug gipanalipdan ubos sa Data Privacy Act of 2012 (Republic Act No. 10173).',
+        AppLanguage.fil: 'Ang iyong impormasyon ay iniingatan ng Office for Senior Citizens Affairs ng Oroquieta City at protektado sa ilalim ng Data Privacy Act of 2012 (Republic Act No. 10173).',
+      },
+  'Questions or corrections': {
+    AppLanguage.ceb: 'Mga pangutana o pagtul-id',
+    AppLanguage.fil: 'Mga tanong o pagwawasto',
+  },
+  'If something is wrong in your record, or you think someone used your OSCA ID, visit the OSCA office. Bring your OSCA ID card.':
+      {
+        AppLanguage.ceb: 'Kung naay sayop sa imong rekord, o sa imong hunahuna naay migamit sa imong OSCA ID, adto sa opisina sa OSCA. Dad-a ang imong OSCA ID card.',
+        AppLanguage.fil: 'Kung may mali sa iyong rekord, o sa palagay mo ay may gumamit ng iyong OSCA ID, pumunta sa opisina ng OSCA. Dalhin ang iyong OSCA ID card.',
+      },
+  // ---------- Senior citizen app: payout change notice ----------
+  'Your payout schedule was updated': {
+    AppLanguage.ceb: 'Nausab ang imong iskedyul sa payout',
+    AppLanguage.fil: 'Na-update ang iyong iskedyul ng payout',
+  },
+  'Your payout schedule was removed': {
+    AppLanguage.ceb: 'Gikuha ang imong iskedyul sa payout',
+    AppLanguage.fil: 'Inalis ang iyong iskedyul ng payout',
+  },
+  'The date, time, place or amount changed since you last checked. Please read the new schedule below.': {
+    AppLanguage.ceb: 'Nausab ang petsa, oras, lugar o kantidad sukad sa imong katapusang pagtan-aw. Palihug basaha ang bag-ong iskedyul sa ubos.',
+    AppLanguage.fil:
+        'Nagbago ang petsa, oras, lugar o halaga mula nang huli kang tumingin. Pakibasa ang bagong iskedyul sa ibaba.',
+  },
+  'There is no payout schedule for you right now. Please check again later or visit the OSCA office.': {
+    AppLanguage.ceb:
+        'Wala pay iskedyul sa payout para kanimo karon. Palihug susiha usab unya o adto sa opisina sa OSCA.',
+    AppLanguage.fil:
+        'Wala pang iskedyul ng payout para sa iyo ngayon. Pakisuri muli mamaya o pumunta sa opisina ng OSCA.',
   },
 };

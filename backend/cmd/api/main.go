@@ -25,6 +25,7 @@ import (
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/public"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/registry"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/review"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/security"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/settings"
 )
 
@@ -37,19 +38,14 @@ func main() {
 		log.Fatalf("load configuration: %v", err)
 	}
 
-	session, err := database.NewScyllaSession(cfg)
+	// Retries with a growing delay (SCYLLA_CONNECT_RETRIES, SCYLLA_CONNECT_RETRY_DELAY),
+	// then stops with a clear error and a hint about what to check.
+	session, err := database.ConnectWithRetry(cfg)
 	if err != nil {
-		log.Fatalf("initialize ScyllaDB: %v", err)
+		log.Fatalf("ScyllaDB unavailable, API not started: %v", err)
 	}
 	defer session.Close()
-
-	pingCtx, cancelPing := context.WithTimeout(context.Background(), cfg.ScyllaConnectTimeout)
-	defer cancelPing()
-
-	if err := database.Ping(pingCtx, session); err != nil {
-		log.Fatalf("ScyllaDB is not ready: %v", err)
-	}
-	log.Println("ScyllaDB connection established")
+	log.Printf("ScyllaDB connection established (%s)", database.Describe(cfg))
 
 	// --- Services ---
 	authRepository, err := auth.NewRepository(session)
@@ -85,6 +81,7 @@ func main() {
 		payoutRepository, proxyHandler, auditLog)
 	dashboardHandler := dashboard.NewHandler(beneficiaryRepository, reviewRepository, proxyHandler, auditLog, authRepository)
 	settingsHandler := settings.NewHandler(settingsStore, auditLog, cfg)
+	securityHandler := security.NewHandler(auditLog)
 	publicHandler := public.NewHandler(session, beneficiaryRepository, payoutRepository, auditLog,
 		cfg.JWTAccessSecret, cfg.LookupMaxPerOSCAID)
 
@@ -104,6 +101,10 @@ func main() {
 
 	mux := http.NewServeMux()
 
+	// GET /health: is the API up, and can it reach the database? Use it to check
+	// a deployment before a demo. 200 {"status":"ok","database":"up"} or
+	// 503 {"status":"error","database":"down"}; details go to the server log only.
+	mux.HandleFunc("GET /health", healthHandler(func(ctx context.Context) error { return database.Ping(ctx, session) }))
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("OK"))
@@ -179,7 +180,13 @@ func main() {
 	mux.Handle("GET /api/v1/exports/{type}", staffOnly(batchHandler.Export))
 
 	// Audit log (all staff) and administration (Admin only).
-	mux.Handle("GET /api/v1/audit", staffOnly(dashboardHandler.Audit))
+	// The full audit log (everyone's activity) is for administrators only.
+	mux.Handle("GET /api/v1/audit", adminOnly(dashboardHandler.Audit))
+
+	// Security incident reports: any staff member reports; administrators review.
+	mux.Handle("POST /api/v1/security/reports", staffOnly(securityHandler.Report))
+	mux.Handle("GET /api/v1/security/reports", adminOnly(securityHandler.List))
+	mux.Handle("POST /api/v1/security/reports/{id}/review", adminOnly(securityHandler.Review))
 	mux.Handle("GET /api/v1/staff", adminOnly(staffHandler.List))
 	mux.Handle("POST /api/v1/staff", adminOnly(staffHandler.Create))
 	mux.Handle("PATCH /api/v1/staff/{id}", adminOnly(staffHandler.Update))

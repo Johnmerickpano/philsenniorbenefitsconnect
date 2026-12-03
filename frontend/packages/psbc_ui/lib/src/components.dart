@@ -177,6 +177,8 @@ class StatCard extends StatelessWidget {
       mouseCursor: MouseCursor.defer,
       child: Container(
         decoration: BoxDecoration(
+          // Needs attention: soft yellow card with an amber edge.
+          color: attention ? PsbcColors.attentionBg : null,
           border: Border(left: BorderSide(color: attention ? PsbcColors.warningBorder : Colors.transparent, width: 3)),
         ),
         padding: const EdgeInsets.fromLTRB(17, 16, 20, 16),
@@ -385,10 +387,16 @@ class PsbcTable extends StatelessWidget {
               for (final c in columns)
                 Expanded(
                   flex: c.flex,
+                  // Uppercase, letter-spaced column headers (design: ui.pdf).
                   child: Text(
-                    c.label,
+                    c.label.toUpperCase(),
                     textAlign: c.align,
-                    style: t.labelSmall!.copyWith(fontWeight: FontWeight.w600, color: PsbcColors.textMuted),
+                    style: t.labelSmall!.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: PsbcColors.textMuted,
+                      letterSpacing: 0.9,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ),
             ],

@@ -9,9 +9,11 @@ import 'pages/change_password_page.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/login_page.dart';
 import 'pages/payouts_page.dart';
+import 'pages/profile_page.dart';
 import 'pages/proxy_page.dart';
 import 'pages/records_page.dart';
 import 'pages/review_page.dart';
+import 'pages/security_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/staff_page.dart';
 import 'providers.dart';
@@ -32,7 +34,7 @@ void main() {
 final shellNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Routes that only administrators may open (also enforced by the API).
-const adminRoutes = {'/staff', '/settings'};
+const adminRoutes = {'/audit', '/staff', '/settings', '/security'};
 
 /// The router re-evaluates its redirect whenever the sign-in state changes.
 final routerProvider = Provider<GoRouter>((ref) {
@@ -74,6 +76,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/audit', pageBuilder: (_, _) => page(const AuditPage())),
           GoRoute(path: '/staff', pageBuilder: (_, _) => page(const StaffPage())),
           GoRoute(path: '/settings', pageBuilder: (_, _) => page(const SettingsPage())),
+          GoRoute(path: '/security', pageBuilder: (_, _) => page(const SecurityPage())),
+          GoRoute(path: '/profile', pageBuilder: (_, _) => page(const ProfilePage())),
         ],
       ),
     ],

@@ -61,10 +61,36 @@ services:
     environment:
       SCYLLA_HOSTS: scylla
       SCYLLA_PORT: "9042"
+      # Always the local Docker database, even when .env holds ScyllaDB Cloud values.
+      SCYLLA_DC: ""
+      SCYLLA_USER: ""
+      SCYLLA_PASS: ""
+      SCYLLA_USERNAME: ""
+      SCYLLA_PASSWORD: ""
+      SCYLLA_TLS: "false"
+      SCYLLA_PIN_HOST: "false"
     ports:
       - "${API_HOST_PORT}:8080"
     networks:
       - psbc-net
+
+  # API connected to ScyllaDB Cloud instead of the local container.
+  # Uses SCYLLA_HOSTS, SCYLLA_PORT, SCYLLA_DC, SCYLLA_USER, SCYLLA_PASS and
+  # SCYLLA_KEYSPACE from .env. Stop the local backend first (same port):
+  #   docker compose stop backend
+  #   docker compose --profile cloud up -d --build backend-cloud
+  backend-cloud:
+    profiles: ["cloud"]
+    build:
+      context: ./backend
+    container_name: psbc-backend-cloud
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Pinning is for the single local container only; ScyllaDB Cloud has several nodes.
+      SCYLLA_PIN_HOST: "false"
+    ports:
+      - "${API_HOST_PORT}:8080"
 
 networks:
   psbc-net:

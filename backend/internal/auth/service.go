@@ -133,6 +133,12 @@ func (s *Service) Login(
 	return result, nil
 }
 
+// IssueSession starts a new session (access + refresh token) for an already
+// verified user, e.g. after a password change revoked the old sessions.
+func (s *Service) IssueSession(ctx context.Context, user *schema.User) (*LoginResult, error) {
+	return s.issueLoginTokens(ctx, user)
+}
+
 func (s *Service) issueLoginTokens(ctx context.Context, user *schema.User) (*LoginResult, error) {
 	if user == nil || user.UserID == (gocql.UUID{}) {
 		return nil, ErrInvalidUser

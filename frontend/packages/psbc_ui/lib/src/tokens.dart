@@ -6,22 +6,29 @@ import 'package:flutter/material.dart';
 /// active navigation item and links, not as decoration. Status colours are
 /// restrained and always paired with a text label.
 abstract final class PsbcColors {
+  // Brand (from the PhilSenior logo)
+  static const brandEmerald = Color(0xFF157347); // logo emerald
+  static const brandMint = Color(0xFF5FC79A); // logo mint: accents on dark panels
+
   // Identity
-  static const primary = Color(0xFF176B62); // primary actions, active nav, links
-  static const primaryDark = Color(0xFF125A52); // pressed / hover
-  static const primaryInk = Color(0xFF173B38); // dark institutional green: headings, sidebar text
-  static const mint = Color(0xFFE6F0EC); // selected rows / active nav background
-  static const mintStrong = Color(0xFFD4E6DE);
-  static const cream = Color(0xFFF7F7F0); // page background
-  static const surface = Colors.white;
-  static const surfaceMuted = Color(0xFFFAFAF7); // table header, read-only fields
+  static const primary = Color(0xFF186B61); // primary buttons, active nav, links
+  static const primaryDark = Color(0xFF13574F); // pressed / hover
+  static const panel = Color(0xFF183A36); // dark panel / header (login left panel, toasts, tooltips)
+  static const heading = Color(0xFF0E2D28); // heading text
+  static const primaryInk = heading; // dark institutional green for headings and emphasis
+  static const mint = Color(0xFFE5F2EB); // soft mint panel: selected rows, active nav, match boxes
+  static const mintStrong = Color(0xFFD0E8DB);
+  static const cream = Color(0xFFF6F7EF); // page background
+  static const surface = Color(0xFFFFFFFF); // cards
+  static const surfaceMuted = Color(0xFFFAFAF5); // table header, read-only fields
+  static const inputFill = Color(0xFFF7FAF3); // text fields
   static const info = Color(0xFFEAF1F4);
   static const infoInk = Color(0xFF2F5568);
 
-  // Text (dark charcoal scale)
-  static const text = Color(0xFF1F2624);
-  static const textMuted = Color(0xFF5A6461);
-  static const textSubtle = Color(0xFF858E8B);
+  // Text
+  static const text = Color(0xFF4A5750); // body text
+  static const textMuted = Color(0xFF545655); // muted / helper text
+  static const textSubtle = Color(0xFF8A928E); // placeholders, disabled
 
   // Lines
   static const border = Color(0xFFE1E0D8);
@@ -34,6 +41,7 @@ abstract final class PsbcColors {
   static const warning = Color(0xFF8A5300);
   static const warningBg = Color(0xFFFFF3D9);
   static const warningBorder = Color(0xFFE9C46A);
+  static const attentionBg = Color(0xFFFFFBEE); // soft yellow: rows and cards that need attention
   static const danger = Color(0xFFB42318);
   static const dangerBg = Color(0xFFFDECEA);
   static const dangerBorder = Color(0xFFF1B5AF);
@@ -63,4 +71,20 @@ abstract final class PsbcSpace {
   static const lg = 16.0;
   static const xl = 24.0;
   static const xxl = 32.0;
+}
+
+/// Shared text styles that are not part of the Material text theme.
+abstract final class PsbcTextStyles {
+  /// OSCA IDs and other reference numbers: fixed-width digits and a slashed zero,
+  /// so IDs line up and 0/O are easy to tell apart (design: ui.pdf).
+  static const idFeatures = [FontFeature.tabularFigures(), FontFeature('zero')];
+
+  static TextStyle id(BuildContext context, {Color color = PsbcColors.textMuted, double size = 12.5}) =>
+      Theme.of(context).textTheme.bodySmall!.copyWith(
+        color: color,
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.4,
+        fontFeatures: idFeatures,
+      );
 }

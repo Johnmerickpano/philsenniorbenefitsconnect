@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
+import 'card_reader.dart';
+import 'privacy_screen.dart';
 import 'providers.dart';
 import 'result_screen.dart';
 import 'scan_screen.dart';
@@ -108,12 +110,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  /// Scans the OSCA ID card (Control No. + date of birth) and opens the record at once.
   Future<void> _scan() async {
-    final value = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ScanScreen()));
-    if (value != null && mounted) {
-      _oscaId.text = value;
-      _clearMessages();
-    }
+    final card = await Navigator.of(context).push<CardReading>(MaterialPageRoute(builder: (_) => const ScanScreen()));
+    if (card == null || !mounted) return;
+    _oscaId.text = card.controlNo;
+    setState(() => _birth = card.birthDate);
+    _clearMessages();
+    _check();
   }
 
   void _check() {
@@ -121,7 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final id = _oscaId.text.trim();
     if (id.isEmpty) {
       setState(() {
-        _validation = context.tr('Please enter your OSCA ID, or scan the QR code on your OSCA ID card.');
+        _validation = context.tr('Please enter your OSCA ID, or scan your OSCA ID card.');
         _validationIcon = Icons.badge_outlined;
       });
       return;
@@ -145,7 +149,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final result = next.value;
       if (result != null && !next.isLoading) {
         ref.read(lookupProvider.notifier).reset();
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResultScreen(result: result)));
+        // Compare with the schedule this phone showed last time (for the "updated" notice).
+        final change = ref.read(payoutWatchProvider).check(result.oscaId, result.eligible ? result.payout : null);
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ResultScreen(result: result, payoutChange: change),
+          ),
+        );
       }
     });
     final lookup = ref.watch(lookupProvider);
@@ -211,8 +221,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           style: t.bodyLarge!.copyWith(fontSize: 20, letterSpacing: 1),
                           decoration: _outlined(label: context.tr('OSCA ID number'), icon: Icons.badge_outlined)
                               .copyWith(
-                                hintText: 'e.g. 10-00123',
-                                helperText: context.tr('The number printed on your OSCA ID card'),
+                                hintText: 'e.g. 20279',
+                                helperText: context.tr('The Control No. on your OSCA ID card'),
                                 helperMaxLines: 2,
                                 helperStyle: t.bodyMedium!.copyWith(color: PsbcColors.textMuted),
                               ),
@@ -259,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           icon: const Icon(Icons.qr_code_scanner_rounded, size: 26),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(context.tr('Scan OSCA ID / QR code').toUpperCase()),
+                            child: Text(context.tr('Scan OSCA ID card').toUpperCase()),
                           ),
                         ),
                       ],
@@ -271,6 +281,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     icon: Icons.shield_outlined,
                     title: context.tr('Your information is protected'),
                     message: context.tr('Never share your OSCA ID or personal information with other people.'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+                    icon: const Icon(Icons.privacy_tip_outlined, size: 26),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr('How we protect your data'))),
                   ),
                   const SizedBox(height: 34),
                   const OscaFooter(),

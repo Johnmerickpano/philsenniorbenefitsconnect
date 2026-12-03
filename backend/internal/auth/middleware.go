@@ -55,6 +55,12 @@ func accessToken(r *http.Request) (token string, fromCookie bool, ok bool) {
 	return "", false, false
 }
 
+// WithAuthenticatedUser returns a context carrying the user, as Authenticate does
+// (used by handler tests).
+func WithAuthenticatedUser(ctx context.Context, user AuthenticatedUser) context.Context {
+	return context.WithValue(ctx, authenticatedUserKey{}, user)
+}
+
 // AuthenticatedUserFromContext returns the authenticated principal from a request context.
 func AuthenticatedUserFromContext(ctx context.Context) (AuthenticatedUser, bool) {
 	user, ok := ctx.Value(authenticatedUserKey{}).(AuthenticatedUser)

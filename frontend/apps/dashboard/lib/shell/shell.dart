@@ -8,14 +8,27 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../widgets/record_dialogs.dart';
+import '../widgets/security_report_dialog.dart';
 
 class _NavItem {
-  const _NavItem(this.path, this.label, this.icon, {this.adminOnly = false, this.badge = false});
+  const _NavItem(
+    this.path,
+    this.label,
+    this.icon, {
+    this.adminOnly = false,
+    this.badge = false,
+    this.securityBadge = false,
+  });
   final String path;
   final String label;
   final IconData icon;
   final bool adminOnly;
+
+  /// Shows the number of open review-queue flags.
   final bool badge;
+
+  /// Shows the number of security reports not reviewed yet (red).
+  final bool securityBadge;
 }
 
 const _overview = [
@@ -27,9 +40,11 @@ const _overview = [
   _NavItem('/payouts', 'Payout Schedules', Icons.calendar_month_outlined),
 ];
 const _administration = [
-  _NavItem('/audit', 'Audit Log', Icons.history_rounded),
+  _NavItem('/audit', 'Audit Log', Icons.history_rounded, adminOnly: true),
   _NavItem('/staff', 'Staff Access', Icons.manage_accounts_outlined, adminOnly: true),
   _NavItem('/settings', 'Settings', Icons.settings_outlined, adminOnly: true),
+  _NavItem('/security', 'Security Reports', Icons.gpp_maybe_outlined, adminOnly: true, securityBadge: true),
+  _NavItem('/profile', 'My Profile', Icons.account_circle_outlined),
 ];
 
 /// Sidebar + top bar around every signed-in page.
@@ -112,10 +127,15 @@ class _Sidebar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 20, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
           child: Text(
-            context.tr(label),
-            style: t.labelSmall!.copyWith(fontWeight: FontWeight.w600, color: PsbcColors.textSubtle),
+            context.tr(label).toUpperCase(),
+            style: t.labelSmall!.copyWith(
+              fontWeight: FontWeight.w700,
+              color: PsbcColors.textMuted,
+              letterSpacing: 1.2,
+              fontSize: 11.5,
+            ),
           ),
         ),
         for (final item in items)
@@ -138,9 +158,15 @@ class _Sidebar extends ConsumerWidget {
               children: [section('Overview', _overview), section('Administration', _administration)],
             ),
           ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          // Office note in a rounded box at the bottom (design: ui.pdf).
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: PsbcColors.cream,
+              borderRadius: BorderRadius.circular(PsbcRadii.card),
+              border: Border.all(color: PsbcColors.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -160,10 +186,29 @@ class _Sidebar extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                // Records Officers report security incidents to the administrators
+                // (administrators receive them on the Security Reports page).
+                if (!isAdmin) ...[
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: PsbcColors.danger,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 30),
+                      textStyle: t.labelSmall!.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () {
+                      Scaffold.maybeOf(context)?.closeDrawer();
+                      showSecurityReportDialog(context);
+                    },
+                    icon: const Icon(Icons.report_gmailerrorred_outlined, size: 16),
+                    label: Text(context.tr('Report a security concern')),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 Text(
                   'Office for Senior Citizens Affairs',
-                  style: t.labelSmall!.copyWith(fontWeight: FontWeight.w600, color: PsbcColors.text),
+                  style: t.labelSmall!.copyWith(fontWeight: FontWeight.w700, color: PsbcColors.heading),
                 ),
                 Text('City of Oroquieta, Misamis Occidental', style: t.labelSmall),
               ],
@@ -183,6 +228,7 @@ class _NavTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final openFlags = item.badge ? ref.watch(openFlagsProvider).value ?? 0 : 0;
+    final openReports = item.securityBadge ? ref.watch(securityReportsProvider).value?.$2 ?? 0 : 0;
     // Active: light green tint with a left accent bar (green marks the current location only).
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
@@ -218,6 +264,8 @@ class _NavTile extends ConsumerWidget {
                   ),
                   if (openFlags > 0)
                     Pill(Fmt.count(openFlags), background: PsbcColors.warningBg, foreground: PsbcColors.warning),
+                  if (openReports > 0)
+                    Pill(Fmt.count(openReports), background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
                 ],
               ),
             ),
@@ -270,27 +318,47 @@ class _TopBar extends ConsumerWidget {
           const SizedBox(width: 12),
           Container(width: 1, height: 28, color: PsbcColors.border),
           const SizedBox(width: 12),
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: PsbcColors.mint,
-            child: Text(
-              profile.initials,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: PsbcColors.primaryInk, fontSize: 12.5),
+          // Name and avatar open the user's own profile.
+          Tooltip(
+            message: context.tr('My profile'),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(PsbcRadii.control),
+              onTap: () => context.go('/profile'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: PsbcColors.mint,
+                      child: Text(
+                        profile.initials,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: PsbcColors.primaryInk,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    if (MediaQuery.of(context).size.width > 820)
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(profile.fullName, style: t.titleSmall!.copyWith(fontSize: 13.5)),
+                          Text('${context.tr(profile.roleLabel)} · ${profile.staffId}', style: t.labelSmall),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 10),
-          if (MediaQuery.of(context).size.width > 820)
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(profile.fullName, style: t.titleSmall!.copyWith(fontSize: 13.5)),
-                Text('${context.tr(profile.roleLabel)} · ${profile.staffId}', style: t.labelSmall),
-              ],
-            ),
           const SizedBox(width: 12),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: PsbcColors.textMuted),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
             onPressed: () => ref.read(authProvider.notifier).signOut(),
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: Text(context.tr('Sign out')),

@@ -131,10 +131,11 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
           ],
           row([
             FormText(
-              label: context.tr('OSCA ID'),
+              // Use the card's Control No., so the senior app's card scanner finds this record.
+              label: context.tr('OSCA ID (Control No. on the card)'),
               controller: _osca,
               error: _errors['osca_id'],
-              hint: 'OSCA-2026-00001',
+              hint: 'e.g. 20279',
               required: true,
             ),
             FormText(label: context.tr('NCSC registration no.'), controller: _ncsc, error: _errors['ncsc_reg_no']),

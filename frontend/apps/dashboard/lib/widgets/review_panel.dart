@@ -129,22 +129,6 @@ Widget _flagHeading(BuildContext context, String text, Color color, {String? tra
   ],
 );
 
-Widget _miniRecord(BuildContext context, RecordSummary? r) {
-  final t = Theme.of(context).textTheme;
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(r?.displayName ?? context.tr('Record unavailable'), style: t.titleSmall, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: 2),
-      Text(r?.oscaId ?? '—', style: t.bodySmall),
-      Text(
-        ['Born ${Fmt.isoDate(r?.birthDate)}', if (r?.barangayName != null) r!.barangayName!].join(' · '),
-        style: t.bodySmall,
-      ),
-    ],
-  );
-}
-
 class _DuplicateCard extends ConsumerWidget {
   const _DuplicateCard({required this.flag});
   final ReviewFlag flag;
@@ -168,42 +152,114 @@ class _DuplicateCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _FlagFrame(
-    accent: PsbcColors.warningBorder,
-    heading: _flagHeading(
-      context,
-      'Possible duplicate · ${flag.matchScore ?? '?'}% match',
-      PsbcColors.warning,
-      trailing: Fmt.date(flag.raisedAt),
-    ),
-    children: [
-      const SizedBox(height: 10),
-      IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: _miniRecord(context, flag.beneficiary)),
-            const VerticalDivider(width: 24, thickness: 1, color: PsbcColors.border),
-            Expanded(child: _miniRecord(context, flag.related)),
-          ],
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    // Design (ui.pdf): amber strip, RECORD A | RECORD B side by side, actions in a footer.
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: PsbcColors.surface,
+        borderRadius: BorderRadius.circular(PsbcRadii.card),
+        border: Border.all(color: PsbcColors.border),
       ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton(
-            onPressed: () => showDialog(
-              context: context,
-              builder: (_) => _CompareDialog(flag: flag),
+          Container(
+            color: PsbcColors.warningBg,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: PsbcColors.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Possible duplicate · ${flag.matchScore ?? '?'}% match',
+                    style: t.labelLarge!.copyWith(color: PsbcColors.warning, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text(Fmt.date(flag.raisedAt), style: t.bodySmall!.copyWith(color: PsbcColors.warning)),
+              ],
             ),
-            child: Text(context.tr('Compare & merge')),
           ),
-          OutlinedButton(onPressed: () => _notDuplicate(context, ref), child: Text(context.tr('Not a duplicate'))),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _pairRecord(context, 'Record A', flag.beneficiary)),
+                const VerticalDivider(width: 1, thickness: 1, color: PsbcColors.border),
+                Expanded(child: _pairRecord(context, 'Record B', flag.related)),
+              ],
+            ),
+          ),
+          Container(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: PsbcColors.border)),
+            ),
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (_) => _CompareDialog(flag: flag),
+                  ),
+                  child: Text(context.tr('Compare & merge')),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PsbcColors.primary,
+                    side: const BorderSide(color: PsbcColors.primary),
+                  ),
+                  onPressed: () => _notDuplicate(context, ref),
+                  child: Text(context.tr('Not a duplicate')),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
-    ],
+    );
+  }
+}
+
+/// One side of a duplicate pair: label, name, OSCA ID, and the matching details in a mint box.
+Widget _pairRecord(BuildContext context, String label, RecordSummary? r) {
+  final t = Theme.of(context).textTheme;
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.tr(label).toUpperCase(),
+          style: t.labelSmall!.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.1, fontSize: 11),
+        ),
+        const SizedBox(height: 6),
+        Text(r?.displayName ?? context.tr('Record unavailable'), style: t.titleMedium, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 6),
+        Text(r?.oscaId ?? '—', style: PsbcTextStyles.id(context, color: PsbcColors.warning)),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          decoration: BoxDecoration(color: PsbcColors.mint, borderRadius: BorderRadius.circular(PsbcRadii.control)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ['Born ${Fmt.isoDate(r?.birthDate)}', if (r?.barangayName != null) r!.barangayName!].join(' · '),
+                style: t.bodyMedium,
+              ),
+              const SizedBox(height: 2),
+              const Icon(Icons.check_rounded, size: 16, color: PsbcColors.success),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 

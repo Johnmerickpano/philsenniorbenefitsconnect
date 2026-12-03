@@ -81,8 +81,13 @@ class _ProxyListState extends ConsumerState<ProxyList> {
               const Divider(),
               for (final e in page.items) _ProxyRow(entry: e),
               if (widget.compact)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: PsbcColors.cream,
+                    borderRadius: BorderRadius.circular(PsbcRadii.control),
+                  ),
                   child: Row(
                     children: [
                       const Icon(Icons.lock_outline, size: 14, color: PsbcColors.textMuted),
@@ -127,7 +132,7 @@ class _ProxyRow extends StatelessWidget {
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: PsbcColors.border)),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
           child: LayoutBuilder(
             builder: (context, c) {
               final beneficiary = Column(
@@ -161,7 +166,7 @@ class _ProxyRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${relationshipLabel(context, e.relationship)} · ID ${e.idMasked}',
-                    style: t.bodySmall!.copyWith(fontSize: 11.5, fontFeatures: const [FontFeature.tabularFigures()]),
+                    style: t.bodySmall!.copyWith(fontSize: 11.5, fontFeatures: PsbcTextStyles.idFeatures),
                   ),
                 ],
               );
@@ -174,31 +179,48 @@ class _ProxyRow extends StatelessWidget {
                   DocChip(label: 'MED', status: e.docMed),
                 ],
               );
-              if (c.maxWidth < 520) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: beneficiary),
-                        verificationPill(context, e.verification),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    rep,
-                    const SizedBox(height: 8),
-                    docs,
-                  ],
-                );
-              }
-              return Row(
+              // Design (ui.pdf): BENEFICIARY | PROXY with small labels, then the
+              // document chips and the verification pill below a thin line.
+              Widget labeled(String label, Widget child) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 5, child: beneficiary),
-                  Expanded(flex: 5, child: rep),
-                  Expanded(flex: 4, child: docs),
-                  SizedBox(
-                    width: 92,
-                    child: Align(alignment: Alignment.centerRight, child: verificationPill(context, e.verification)),
+                  Text(
+                    context.tr(label).toUpperCase(),
+                    style: t.labelSmall!.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.1, fontSize: 11),
+                  ),
+                  const SizedBox(height: 6),
+                  child,
+                ],
+              );
+              final people = c.maxWidth < 420
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        labeled('Beneficiary', beneficiary),
+                        const SizedBox(height: 12),
+                        labeled('Proxy', rep),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: labeled('Beneficiary', beneficiary)),
+                        const SizedBox(width: 16),
+                        Expanded(child: labeled('Proxy', rep)),
+                      ],
+                    );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  people,
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: docs),
+                      verificationPill(context, e.verification),
+                    ],
                   ),
                 ],
               );

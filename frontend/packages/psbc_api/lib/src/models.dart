@@ -9,8 +9,7 @@ int? _iOrNull(Object? v) => v == null ? null : _i(v);
 bool _b(Object? v) => v == true;
 DateTime? _dt(Object? v) => v == null ? null : DateTime.tryParse('$v');
 List<Json> _list(Object? v) => v is List ? v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : [];
-Map<String, int> _counts(Object? v) =>
-    v is Map ? v.map((k, value) => MapEntry('$k', _i(value))) : <String, int>{};
+Map<String, int> _counts(Object? v) => v is Map ? v.map((k, value) => MapEntry('$k', _i(value))) : <String, int>{};
 
 class Profile {
   Profile(this.json);
@@ -24,6 +23,8 @@ class Profile {
   String get roleLabel => json['role_label'] as String? ?? role;
   bool get isAdmin => _b(json['is_admin']);
   bool get mustChangePassword => _b(json['must_change_password']);
+  DateTime? get lastLoginAt => _dt(json['last_login_at']);
+  DateTime? get createdAt => _dt(json['created_at']);
   String get initials {
     final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
@@ -34,9 +35,7 @@ class Profile {
 class StaffMember extends Profile {
   StaffMember(super.json);
   bool get isActive => _b(json['is_active']);
-  DateTime? get lastLoginAt => _dt(json['last_login_at']);
   DateTime? get lockedUntil => _dt(json['locked_until']);
-  DateTime? get createdAt => _dt(json['created_at']);
 }
 
 class Barangay {
@@ -47,10 +46,10 @@ class Barangay {
 
 class Meta {
   Meta(Json json)
-      : barangays = _list(json['barangays']).map((b) => Barangay(b['code'] as String, b['name'] as String)).toList(),
-        statuses = (json['statuses'] as List? ?? []).map((e) => '$e').toList(),
-        verificationRequired = (json['statuses_requiring_verification'] as List? ?? []).map((e) => '$e').toList(),
-        currentQuarter = json['current_quarter'] as String? ?? '';
+    : barangays = _list(json['barangays']).map((b) => Barangay(b['code'] as String, b['name'] as String)).toList(),
+      statuses = (json['statuses'] as List? ?? []).map((e) => '$e').toList(),
+      verificationRequired = (json['statuses_requiring_verification'] as List? ?? []).map((e) => '$e').toList(),
+      currentQuarter = json['current_quarter'] as String? ?? '';
   final List<Barangay> barangays;
   final List<String> statuses;
   final List<String> verificationRequired;
@@ -126,11 +125,11 @@ class RecordSummary {
 
 class RecordDetail {
   RecordDetail(Json json)
-      : record = RecordSummary((json['record'] as Map).cast<String, dynamic>()),
-        rowVersion = _i(json['row_version']),
-        barangayCode = _s(json['barangay_code']),
-        history = _list(json['history']),
-        openFlags = _list(json['open_flags']).map(ReviewFlag.new).toList();
+    : record = RecordSummary((json['record'] as Map).cast<String, dynamic>()),
+      rowVersion = _i(json['row_version']),
+      barangayCode = _s(json['barangay_code']),
+      history = _list(json['history']),
+      openFlags = _list(json['open_flags']).map(ReviewFlag.new).toList();
   final RecordSummary record;
   final int rowVersion;
   final String? barangayCode;
@@ -274,3 +273,19 @@ class LookupPayout {
 List<Json> listOf(Object? v) => _list(v);
 int intOf(Object? v) => _i(v);
 Map<String, int> countsOf(Object? v) => _counts(v);
+
+/// A security concern reported by a staff member (shown to administrators).
+class SecurityReport {
+  SecurityReport(this.json);
+  final Json json;
+  String get id => json['report_id'] as String? ?? '';
+  String get category => json['category'] as String? ?? '';
+  String get categoryLabel => json['category_label'] as String? ?? category;
+  String get description => json['description'] as String? ?? '';
+  String get reporterName => json['reporter_name'] as String? ?? '';
+  String get reporterStaffId => json['reporter_staff_id'] as String? ?? '';
+  DateTime? get reportedAt => _dt(json['reported_at']);
+  bool get reviewed => _b(json['reviewed']);
+  String? get reviewedBy => _s(json['reviewed_by']);
+  DateTime? get reviewedAt => _dt(json['reviewed_at']);
+}

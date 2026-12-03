@@ -151,6 +151,13 @@ final staffProvider = FutureProvider<List<StaffMember>>((ref) => ref.watch(apiPr
 
 final settingsProvider = FutureProvider<Json>((ref) => ref.watch(apiProvider).settings());
 
+/// Security incident reports and how many are not reviewed yet (administrators only;
+/// other accounts get an empty list without calling the API).
+final securityReportsProvider = FutureProvider<(List<SecurityReport>, int)>((ref) async {
+  if (!(ref.watch(profileProvider)?.isAdmin ?? false)) return (const <SecurityReport>[], 0);
+  return ref.watch(apiProvider).securityReports();
+});
+
 /// Audit log of one day (YYYY-MM-DD) with "load more".
 class AuditState {
   const AuditState(this.entries, this.cursor);
@@ -193,6 +200,7 @@ void _refreshData(void Function(ProviderOrFamily) invalidate) {
     batchJobsProvider,
     staffProvider,
     settingsProvider,
+    securityReportsProvider,
     metaProvider,
     auditProvider,
   ]) {

@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
+import 'payout_watch.dart';
+
 /// Record result: beneficiary info, next payout and proxy guidance.
 class ResultScreen extends StatelessWidget {
-  const ResultScreen({super.key, required this.result});
+  const ResultScreen({super.key, required this.result, this.payoutChange = PayoutChange.none});
   final LookupResult result;
+
+  /// Whether the payout schedule changed since this phone last showed it.
+  final PayoutChange payoutChange;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +54,10 @@ class ResultScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (payoutChange != PayoutChange.none) ...[
+                    _PayoutChangeBanner(change: payoutChange),
+                    const SizedBox(height: 16),
+                  ],
                   _BeneficiaryCard(result: result),
                   const SizedBox(height: 16),
                   if (result.eligible)
@@ -554,6 +563,57 @@ class _ProxyGuidanceState extends State<_ProxyGuidance> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Your payout schedule was updated" notice, shown above the record when the
+/// schedule differs from the one this phone showed last time.
+class _PayoutChangeBanner extends StatelessWidget {
+  const _PayoutChangeBanner({required this.change});
+  final PayoutChange change;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final updated = change == PayoutChange.updated;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: PsbcColors.warningBg,
+          borderRadius: BorderRadius.circular(PsbcRadii.lg),
+          border: Border.all(color: PsbcColors.warningBorder, width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.notifications_active_rounded, color: PsbcColors.warning, size: 32),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr(updated ? 'Your payout schedule was updated' : 'Your payout schedule was removed'),
+                    style: t.titleLarge!.copyWith(color: PsbcColors.warning, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    context.tr(
+                      updated
+                          ? 'The date, time, place or amount changed since you last checked. Please read the new schedule below.'
+                          : 'There is no payout schedule for you right now. Please check again later or visit the OSCA office.',
+                    ),
+                    style: t.bodyLarge!.copyWith(color: PsbcColors.text),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

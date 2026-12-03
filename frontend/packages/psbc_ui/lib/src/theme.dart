@@ -50,8 +50,8 @@ ThemeData _staffTheme() {
       headlineMedium: s(22, w6, color: PsbcColors.primaryInk, height: 1.3),
       headlineSmall: s(20, w6, color: PsbcColors.primaryInk, height: 1.3),
       titleLarge: s(16, w6, color: PsbcColors.primaryInk),
-      titleMedium: s(15, w6),
-      titleSmall: s(14, w6),
+      titleMedium: s(15, w6, color: PsbcColors.heading),
+      titleSmall: s(14, w6, color: PsbcColors.heading),
       bodyLarge: s(15, w4, height: 1.5),
       bodyMedium: s(14, w4),
       bodySmall: s(13, w4, color: PsbcColors.textMuted),
@@ -71,7 +71,7 @@ ThemeData _staffTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: PsbcColors.surface,
+      fillColor: PsbcColors.inputFill,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       hintStyle: s(14, w4, color: PsbcColors.textSubtle),
@@ -79,7 +79,7 @@ ThemeData _staffTheme() {
       prefixIconColor: PsbcColors.textSubtle,
       suffixIconColor: PsbcColors.textMuted,
       border: border(PsbcColors.borderStrong),
-      enabledBorder: border(PsbcColors.borderStrong),
+      enabledBorder: border(PsbcColors.border),
       focusedBorder: border(PsbcColors.primary, 2),
       errorBorder: border(PsbcColors.danger),
       focusedErrorBorder: border(PsbcColors.danger, 2),
@@ -159,12 +159,12 @@ ThemeData _staffTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: PsbcColors.primaryInk,
+      backgroundColor: PsbcColors.panel,
       contentTextStyle: s(14, w5, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PsbcRadii.control)),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: PsbcColors.primaryInk, borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: PsbcColors.panel, borderRadius: BorderRadius.circular(4)),
       textStyle: s(12, w5, color: Colors.white),
     ),
   );
@@ -198,8 +198,8 @@ ThemeData _seniorTheme() {
       headlineMedium: s(26, FontWeight.w800, color: PsbcColors.primaryInk, spacing: -0.4),
       headlineSmall: s(22, FontWeight.w800, color: PsbcColors.primaryInk, spacing: -0.3),
       titleLarge: s(18, FontWeight.w700, color: PsbcColors.primaryInk),
-      titleMedium: s(15, FontWeight.w700),
-      titleSmall: s(13.5, FontWeight.w700),
+      titleMedium: s(15, FontWeight.w700, color: PsbcColors.heading),
+      titleSmall: s(13.5, FontWeight.w700, color: PsbcColors.heading),
       bodyLarge: s(16, FontWeight.w400, height: 1.45),
       bodyMedium: s(14, FontWeight.w400, height: 1.4),
       bodySmall: s(12.5, FontWeight.w400, color: PsbcColors.textMuted, height: 1.35),
@@ -219,7 +219,7 @@ ThemeData _seniorTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: PsbcColors.surfaceMuted,
+      fillColor: PsbcColors.inputFill,
       isDense: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
       hintStyle: s(16, FontWeight.w400, color: PsbcColors.textSubtle),
@@ -263,12 +263,12 @@ ThemeData _seniorTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: PsbcColors.primaryInk,
+      backgroundColor: PsbcColors.panel,
       contentTextStyle: s(14, FontWeight.w500, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PsbcRadii.md)),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: PsbcColors.primaryInk, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: PsbcColors.panel, borderRadius: BorderRadius.circular(6)),
       textStyle: s(12, FontWeight.w500, color: Colors.white),
     ),
   );

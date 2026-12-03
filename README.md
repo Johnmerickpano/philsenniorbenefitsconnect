@@ -98,13 +98,75 @@ Integration and smoke tests use a separate **`psbc_test`** keyspace and a throwa
 
 ---
 
+## Using ScyllaDB Cloud instead of local Docker
+
+Architecture: **mobile app / web dashboard → backend API → ScyllaDB Cloud**. The apps only know the
+API URL; they never connect to the database, and the mobile app does not depend on the website.
+The local Docker database keeps working: it is used whenever `SCYLLA_DC` is empty.
+
+**1. Set the environment variables** in `.env` (never committed), using the cluster's **Connect** tab:
+
+```
+SCYLLA_HOSTS=<node-0 address>,<node-1 address>,<node-2 address>
+SCYLLA_PORT=9042
+SCYLLA_DC=AWS_AP_SOUTHEAST_1        # exact datacenter name from the Connect tab
+SCYLLA_USER=<username>
+SCYLLA_PASS=<password>
+SCYLLA_KEYSPACE=psbc
+```
+
+Optional: `SCYLLA_TLS=true` with the TLS port (usually `SCYLLA_PORT=9142`) to encrypt the connection,
+and `SCYLLA_CONNECT_RETRIES` / `SCYLLA_CONNECT_RETRY_DELAY` (defaults 5 tries, 3s doubling).
+With `SCYLLA_DC` set, the backend uses datacenter-aware, token-aware load balancing and `LOCAL_QUORUM`.
+
+**2. Create the schema.** Open [schema.cql](schema.cql), replace `AWS_AP_SOUTHEAST_1` with your
+datacenter name, then paste the whole file into the ScyllaDB Cloud **CQL console** (or run
+`cqlsh <node> -u <user> -p <pass> -f schema.cql`). It creates keyspace `psbc` (NetworkTopologyStrategy,
+RF 3), all 55 tables and the barangay list, and is safe to re-run.
+RF 3 needs at least 3 nodes: on a smaller trial cluster, lower the 3 to the node count first.
+
+**3. Allow the backend's IP.** In the cluster's **Connection** / **Allowed IPs** settings, add the
+public IP of the machine running the backend (your PC: search "what is my IP"; a hosted backend:
+its outbound IP addresses). Without this, the connection times out.
+
+**4. Start the backend against the cloud** (stop the local one first; they share port 8080):
+
+```powershell
+docker compose stop backend
+docker compose --profile cloud up -d --build backend-cloud
+docker logs -f psbc-backend-cloud     # shows each connection attempt and a hint if it fails
+```
+
+The new database is empty: create the first admin once (put `PSBC_ADMIN_PASSWORD` in `.env`
+temporarily, then remove it):
+
+```powershell
+docker compose --profile cloud run --rm --entrypoint createadmin backend-cloud
+```
+
+**5. Test before the demo:**
+
+```powershell
+curl http://localhost:8080/health
+# 200 {"database":"up","status":"ok"}   or   503 {"database":"down","status":"error"}
+```
+
+**6. Point the apps at the backend.** Copy `frontend/apps/mobile/config/cloud.example.json` to
+`cloud.json` (ignored by Git), set `API_BASE_URL` to the backend's public URL (HTTPS when hosted),
+then build with `--dart-define-from-file=config/cloud.json`. The same file exists for the dashboard.
+
+To go back to the local database: `docker compose stop backend-cloud`, then
+`docker compose --profile backend up -d backend`.
+
 ## Roles and access (enforced by the API)
 
 | | Administrator (`OSCA_ADMIN`) | Records Officer (`OSCA_STAFF`) |
 |---|---|---|
-| Dashboard, records, review queue, payouts, Excel batch, audit log | ✓ | ✓ |
+| Dashboard, records, review queue, payouts, Excel batch | ✓ | ✓ |
 | Full proxy details and restricted proxy export (every view audit-logged) | ✓ | ✓ |
-| Staff Access and Settings | ✓ | — (HTTP 403) |
+| My Profile (view own account) and Report a security concern | ✓ | ✓ |
+| Change own password | ✓ | Only the temporary one after an admin reset (otherwise HTTP 403) |
+| Audit Log, Security Reports, Staff Access and Settings | ✓ | — (HTTP 403) |
 
 **Sessions**
 - Session tokens live in httpOnly, `SameSite=Strict` cookies.
@@ -141,6 +203,13 @@ Settings → *Status changes that need verification* (default: Deceased, Transfe
 |---|---|
 | Apply migrations | `infrastructure\scripts\migrate.ps1` (add `-Keyspace psbc_test` for the test keyspace) |
 | Delete all data rows (keeps schema, migration history and the barangay list) | `infrastructure\scripts\wipe-data.ps1 -Force` |
+| **Back up** the database (schema + one CSV per table; keeps the newest 14) | `infrastructure\scripts\backup.ps1` → `C:\Users\<you>\PSBC-backups\<date-time>\` |
+| **Restore** a backup (asks to confirm, takes a safety backup first, checks row counts) | `infrastructure\scripts\restore.ps1 -BackupPath C:\Users\<you>\PSBC-backups\<date-time>` |
+| Check a backup without touching live data | `infrastructure\scripts\restore.ps1 -BackupPath <folder> -Keyspace psbc_restore_check -Force`, then `DROP KEYSPACE psbc_restore_check;` |
+
+Backups skip login sessions and lookup lockout counters (short-lived); after a restore everyone
+signs in again. Run `backup.ps1` daily, for example with Windows Task Scheduler:
+`schtasks /Create /SC DAILY /ST 17:00 /TN "PSBC backup" /TR "powershell -ExecutionPolicy Bypass -File <project>\infrastructure\scripts\backup.ps1"`
 | Backup taken before the Nov 27, 2026 wipe | `C:\Users\ronel\PSBC-backups\2026-11-27-prewipe\` (kept outside the project and OneDrive; holds personal data) |
 
 **Restoring the pre-wipe backup:**

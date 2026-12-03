@@ -215,7 +215,7 @@ class _RecordsSectionState extends ConsumerState<RecordsSection> {
                   PsbcColumn(context.tr('Last claim'), flex: 3),
                   PsbcColumn(context.tr('Actions'), flex: 4, align: TextAlign.right),
                 ],
-                rowColors: [for (final r in rows) r.reviewFlag != null ? const Color(0xFFFFFBEE) : null],
+                rowColors: [for (final r in rows) r.reviewFlag != null ? PsbcColors.attentionBg : null],
                 onRowTap: (i) => showRecordDetail(context, rows[i].id),
                 rows: [
                   for (final r in rows)
@@ -224,7 +224,7 @@ class _RecordsSectionState extends ConsumerState<RecordsSection> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(r.displayName, style: t.titleSmall, overflow: TextOverflow.ellipsis),
-                          Text(r.oscaId ?? '—', style: t.bodySmall!.copyWith(fontSize: 11.5)),
+                          Text(r.oscaId ?? '—', style: PsbcTextStyles.id(context, size: 11.5)),
                         ],
                       ),
                       Text(r.barangayName ?? '—', style: t.bodyMedium),

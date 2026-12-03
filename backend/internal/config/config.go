@@ -20,6 +20,17 @@ type Config struct {
 	ScyllaNumConns       int
 	// ScyllaPinHost keeps all connections on the configured host (local Docker dev).
 	ScyllaPinHost bool
+	// ScyllaDC is the local datacenter (for example AWS_AP_SOUTHEAST_1 on
+	// ScyllaDB Cloud). When set, queries go to that datacenter first and use
+	// LOCAL_QUORUM. Empty = local Docker defaults.
+	ScyllaDC string
+	// ScyllaTLS encrypts the driver connection (ScyllaDB Cloud TLS port, usually 9142).
+	ScyllaTLS bool
+	// ScyllaCAFile is an optional CA certificate (PEM) for ScyllaTLS.
+	ScyllaCAFile string
+	// Startup retries before the API gives up connecting to ScyllaDB.
+	ScyllaConnectRetries    int
+	ScyllaConnectRetryDelay time.Duration
 
 	JWTAccessSecret   string
 	JWTRefreshSecret  string
@@ -55,6 +66,22 @@ func Load() (Config, error) {
 	numConns, err := strconv.Atoi(getEnv("SCYLLA_NUM_CONNS", "2"))
 	if err != nil || numConns < 1 {
 		return Config{}, fmt.Errorf("SCYLLA_NUM_CONNS must be a positive integer")
+	}
+
+	retries, err := strconv.Atoi(getEnv("SCYLLA_CONNECT_RETRIES", "5"))
+	if err != nil || retries < 1 {
+		return Config{}, fmt.Errorf("SCYLLA_CONNECT_RETRIES must be a positive integer")
+	}
+	retryDelay, err := time.ParseDuration(getEnv("SCYLLA_CONNECT_RETRY_DELAY", "3s"))
+	if err != nil || retryDelay <= 0 {
+		return Config{}, fmt.Errorf("SCYLLA_CONNECT_RETRY_DELAY must be a positive duration")
+	}
+
+	scyllaTLS := false
+	if raw := strings.TrimSpace(os.Getenv("SCYLLA_TLS")); raw != "" {
+		if scyllaTLS, err = strconv.ParseBool(raw); err != nil {
+			return Config{}, fmt.Errorf("SCYLLA_TLS must be true or false")
+		}
 	}
 
 	accessMinutes, err := positiveIntEnv("ACCESS_TOKEN_TTL_MINUTES", 15)
@@ -138,8 +165,14 @@ func Load() (Config, error) {
 		ScyllaHosts:          hosts,
 		ScyllaPort:           port,
 		ScyllaKeyspace:       getEnv("SCYLLA_KEYSPACE", "psbc"),
-		ScyllaUsername:       os.Getenv("SCYLLA_USERNAME"),
-		ScyllaPassword:       os.Getenv("SCYLLA_PASSWORD"),
+		// SCYLLA_USER / SCYLLA_PASS; the older SCYLLA_USERNAME / SCYLLA_PASSWORD still work.
+		ScyllaUsername:       firstEnv("SCYLLA_USER", "SCYLLA_USERNAME"),
+		ScyllaPassword:       firstEnvRaw("SCYLLA_PASS", "SCYLLA_PASSWORD"),
+		ScyllaDC:             strings.TrimSpace(os.Getenv("SCYLLA_DC")),
+		ScyllaTLS:            scyllaTLS,
+		ScyllaCAFile:         strings.TrimSpace(os.Getenv("SCYLLA_CA_FILE")),
+		ScyllaConnectRetries:    retries,
+		ScyllaConnectRetryDelay: retryDelay,
 		ScyllaConnectTimeout: timeout,
 		ScyllaNumConns:       numConns,
 		ScyllaPinHost:        strings.EqualFold(os.Getenv("SCYLLA_PIN_HOST"), "true"),
@@ -175,4 +208,24 @@ func getEnv(key, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// firstEnv returns the first non-empty (trimmed) value among the keys.
+func firstEnv(keys ...string) string {
+	for _, key := range keys {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// firstEnvRaw is firstEnv without trimming, for passwords that may contain spaces.
+func firstEnvRaw(keys ...string) string {
+	for _, key := range keys {
+		if value := os.Getenv(key); value != "" {
+			return value
+		}
+	}
+	return ""
 }

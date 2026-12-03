@@ -41,7 +41,7 @@ class AuthFrame extends StatelessWidget {
   );
 }
 
-const _panelColor = PsbcColors.primaryInk; // dark institutional green
+const _panelColor = PsbcColors.panel; // dark panel #183A36
 const _onPanel = Colors.white;
 final _onPanelMuted = Colors.white.withValues(alpha: 0.72);
 
@@ -62,8 +62,18 @@ class _InstitutionPanel extends ConsumerWidget {
         children: [
           _logo(),
           const Spacer(),
-          Text('City of Oroquieta · Misamis Occidental', style: TextStyle(color: _onPanelMuted, fontSize: 13)),
-          const SizedBox(height: 10),
+          Text(
+            'City of Oroquieta · Misamis Occidental',
+            style: const TextStyle(color: PsbcColors.brandMint, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          // Mint accent bar (logo colour) above the title.
+          Container(
+            width: 44,
+            height: 3,
+            decoration: BoxDecoration(color: PsbcColors.brandMint, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 14),
           const Text(
             'Senior Citizen Beneficiary Management System',
             style: TextStyle(color: _onPanel, fontSize: 28, fontWeight: FontWeight.w600, height: 1.25),
@@ -80,7 +90,7 @@ class _InstitutionPanel extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.only(top: 16),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+                border: Border(top: BorderSide(color: PsbcColors.brandMint.withValues(alpha: 0.35))),
               ),
               child: Row(
                 children: [
@@ -95,7 +105,7 @@ class _InstitutionPanel extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.policy_outlined, size: 16, color: _onPanelMuted),
+              const Icon(Icons.policy_outlined, size: 16, color: PsbcColors.brandMint),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -125,8 +135,8 @@ class _Figure extends StatelessWidget {
         Text(
           Fmt.count(value),
           style: const TextStyle(
-            color: _onPanel,
-            fontSize: 20,
+            color: PsbcColors.brandMint,
+            fontSize: 22,
             fontWeight: FontWeight.w600,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
@@ -232,7 +242,7 @@ class _Label extends StatelessWidget {
           child: Text(
             text,
             style: Theme.of(context).textTheme.labelMedium!
-                .copyWith(fontWeight: FontWeight.w600, color: PsbcColors.text),
+                .copyWith(fontWeight: FontWeight.w600, color: PsbcColors.heading),
           ),
         ),
         ?trailing,
@@ -337,6 +347,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (message != null) SemanticsService.sendAnnouncement(View.of(context), message, TextDirection.ltr);
   }
 
+  // The fields stay editable while signing in: making them read-only (or disabled)
+  // drops the browser's keyboard connection on Flutter web, and after a wrong
+  // password the field then could not be typed in again. Double submits are
+  // blocked by the _busy check instead.
   Future<void> _submit() async {
     if (_busy) return;
     if (_identifier.text.trim().isEmpty || _password.text.isEmpty) {
@@ -380,8 +394,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             TextField(
               controller: _identifier,
               autofocus: true,
-              // Read-only (not disabled) while checking, so the field keeps keyboard focus.
-              readOnly: _busy,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -412,7 +424,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             TextField(
               controller: _password,
               focusNode: _passwordFocus,
-              readOnly: _busy,
               obscureText: !_show,
               autofillHints: const [AutofillHints.password],
               onSubmitted: (_) => _submit(),

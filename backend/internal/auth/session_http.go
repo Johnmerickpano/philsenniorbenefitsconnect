@@ -41,6 +41,9 @@ type ProfileResponse struct {
 	RoleLabel          string  `json:"role_label"`
 	IsAdmin            bool    `json:"is_admin"`
 	MustChangePassword bool    `json:"must_change_password"`
+	// Shown on the user's own profile page.
+	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
+	CreatedAt   *time.Time `json:"created_at,omitempty"`
 }
 
 // Profile builds the dashboard profile of a user.
@@ -63,8 +66,21 @@ func Profile(user *schema.User) ProfileResponse {
 		RoleLabel:          RoleLabel(user.UserRole),
 		IsAdmin:            IsAdminRole(user.UserRole),
 		MustChangePassword: user.MustChangePassword,
+		LastLoginAt:        user.LastLoginAt,
+		CreatedAt:          nonZeroTime(user.CreatedAt),
 	}
 }
+
+func nonZeroTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+// PasswordChangeAdminOnlyMessage: a Records Officer may not change their own password
+// (except the temporary one after a reset); an administrator resets it.
+const PasswordChangeAdminOnlyMessage = "Only an administrator can change your password. Ask an administrator to reset it in Staff Access."
 
 // rememberCookieName marks a "Keep me signed in on this office device" session,
 // so token refreshes keep the cookies persistent.
@@ -316,6 +332,14 @@ func (h *SessionHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		httpx.Error(w, http.StatusUnauthorized, "account is unavailable")
 		return
 	}
+	// Only administrators change their own password at will. Records Officers ask
+	// an administrator (Staff Access > Reset password); after a reset they still
+	// choose their own password at the next sign-in (MustChangePassword), so the
+	// administrator never knows it.
+	if !IsAdminRole(user.UserRole) && !user.MustChangePassword {
+		httpx.Error(w, http.StatusForbidden, PasswordChangeAdminOnlyMessage)
+		return
+	}
 	if !VerifyPassword(request.CurrentPassword, user.PasswordHash) {
 		httpx.Error(w, http.StatusBadRequest, "Current password is incorrect.")
 		return
@@ -341,6 +365,20 @@ func (h *SessionHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		ActorID: user.UserID, ActorRole: string(user.UserRole), Action: audit.ActionPasswordChange,
 		EntityType: "user", EntityID: user.UserID.String(), IPAddress: httpx.ClientIP(r),
 	})
+	// A changed password ends every session (another device may know the old
+	// password), then this browser gets a fresh session so the user stays signed in.
+	if err := h.repository.RevokeAllSessions(r.Context(), user.UserID); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "password changed, but other sessions could not be signed out; sign in again")
+		return
+	}
 	user.MustChangePassword = false
+	result, err := h.service.IssueSession(r.Context(), user)
+	if err != nil {
+		h.clearCookies(w)
+		httpx.Error(w, http.StatusInternalServerError, "password changed; please sign in again")
+		return
+	}
+	_, remember := r.Cookie(rememberCookieName)
+	h.setCookies(w, result, remember == nil)
 	httpx.JSON(w, http.StatusOK, Profile(user))
 }
