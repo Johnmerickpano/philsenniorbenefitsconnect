@@ -10,7 +10,8 @@
 
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM} {
-			header_up Host {upstream_hostport}
+			# Host name only (no :443): Railway routes by the bare domain.
+			header_up Host {http.reverse_proxy.upstream.host}
 		}
 	}
 
