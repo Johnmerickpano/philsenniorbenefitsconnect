@@ -18,7 +18,7 @@ Map<String, dynamic> _profileFor({required bool admin}) => {
   'staff_id': 'OSCA-0001',
   'email': 'officer@example.test',
   'role': admin ? 'OSCA_ADMIN' : 'OSCA_STAFF',
-  'role_label': admin ? 'Administrator' : 'Records Officer',
+  'role_label': admin ? 'OSCA Head' : 'Administrative Staff',
   'is_admin': admin,
   'must_change_password': false,
   'last_login_at': '2026-12-01T01:05:00Z',
@@ -52,11 +52,11 @@ Future<void> pumpProfile(WidgetTester tester, {required bool admin, List<Map<Str
 }
 
 void main() {
-  testWidgets('Records Officers see their account but cannot change the password', (tester) async {
+  testWidgets('Administrative Staff see their account but cannot change the password', (tester) async {
     await pumpProfile(tester, admin: false);
     expect(find.text('OSCA-0001'), findsOneWidget);
-    expect(find.text('Records Officer'), findsWidgets);
-    expect(find.text('Only an administrator can change your password'), findsOneWidget);
+    expect(find.text('Administrative Staff'), findsWidgets);
+    expect(find.text('Only the OSCA Head can change your password'), findsOneWidget);
     expect(find.text('Save new password'), findsNothing);
     expect(find.byType(EditableText), findsNothing);
     expect(find.textContaining('Report a security concern'), findsOneWidget); // officers can report
@@ -65,10 +65,10 @@ void main() {
   testWidgets('administrators see the account and are pointed to Staff Access for the password', (tester) async {
     await pumpProfile(tester, admin: true);
     expect(find.text('My profile'), findsOneWidget);
-    expect(find.text('Your OSCA administrator account.'), findsOneWidget);
+    expect(find.text('Your OSCA Head account.'), findsOneWidget);
     expect(find.text('OSCA-0001'), findsOneWidget);
     expect(find.text('officer@example.test'), findsOneWidget);
-    expect(find.text('Administrator'), findsWidgets);
+    expect(find.text('OSCA Head'), findsWidgets);
     expect(find.text('Nov 20, 2026'), findsOneWidget); // account created
     expect(find.textContaining('Report a security concern'), findsNothing); // admins receive reports
     // No password form here any more: it lives in Staff Access > Manage on the admin's own row.

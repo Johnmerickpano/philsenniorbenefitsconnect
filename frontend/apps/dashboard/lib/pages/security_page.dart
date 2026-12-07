@@ -40,10 +40,7 @@ class SecurityPage extends ConsumerWidget {
         ),
         builder: (context, r) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Divider(height: 1),
-            for (final report in r.$1) _ReportTile(report: report),
-          ],
+          children: [for (final report in r.$1) _ReportTile(report: report)],
         ),
       ),
     );
@@ -57,14 +54,14 @@ class _ReportTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
+    // One rounded, bordered card per report (design screenshots).
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(24, 20, 20, 20),
       decoration: BoxDecoration(
-        color: report.reviewed ? null : const Color(0xFFFFFAF8),
-        border: Border(
-          bottom: const BorderSide(color: PsbcColors.border),
-          left: BorderSide(color: report.reviewed ? Colors.transparent : PsbcColors.danger, width: 3),
-        ),
+        color: report.reviewed ? PsbcSoft.canvas : const Color(0xFFFFFCFA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: report.reviewed ? PsbcSoft.line : PsbcColors.dangerBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -208,7 +208,7 @@ class _AuditPageState extends ConsumerState<AuditPage> {
     width: double.infinity,
     margin: const EdgeInsets.only(top: 6, bottom: 12),
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: PsbcColors.cream, borderRadius: BorderRadius.circular(8)),
+    decoration: BoxDecoration(color: PsbcSoft.canvas, borderRadius: BorderRadius.circular(8)),
     child: Text(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
   );
 }

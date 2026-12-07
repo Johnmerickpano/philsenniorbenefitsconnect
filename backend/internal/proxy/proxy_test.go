@@ -3,17 +3,62 @@ package proxy
 import "testing"
 
 func TestDeriveVerification(t *testing.T) {
-	cases := []struct{ letter, id, med, want string }{
-		{DocVerified, DocVerified, DocVerified, Verified},
-		{DocVerified, DocVerified, DocNotRequired, Verified},
-		{DocVerified, DocSubmitted, DocNotRequired, Pending},
-		{DocMissing, DocVerified, DocVerified, Incomplete},
-		{DocVerified, DocVerified, "", Incomplete},
+	cases := []struct {
+		name string
+		docs Docs
+		want string
+	}{
+		{"all verified", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified}, Verified},
+		{"medical not required", Docs{Letter: DocVerified, ID: DocVerified, Med: DocNotRequired}, Verified},
+		{"one submitted", Docs{Letter: DocVerified, ID: DocSubmitted, Med: DocNotRequired}, Pending},
+		{"letter missing", Docs{Letter: DocMissing, ID: DocVerified, Med: DocVerified}, Incomplete},
+		{"medical unset", Docs{Letter: DocVerified, ID: DocVerified}, Incomplete},
+		// Registrations from before the extra documents existed keep their status.
+		{"older registration", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified}, Verified},
+		{"proof of life missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Life: DocMissing}, Incomplete},
+		{"osca id submitted", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, OSCAID: DocSubmitted}, Pending},
+		{"all six done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocNotRequired, DocVerified}, Verified},
 	}
 	for _, tc := range cases {
-		if got := DeriveVerification(tc.letter, tc.id, tc.med); got != tc.want {
-			t.Errorf("DeriveVerification(%s,%s,%s) = %s, want %s", tc.letter, tc.id, tc.med, got, tc.want)
+		if got := DeriveVerification(tc.docs); got != tc.want {
+			t.Errorf("%s: DeriveVerification(%+v) = %s, want %s", tc.name, tc.docs, got, tc.want)
 		}
+	}
+}
+
+func TestValidateDocsDefaults(t *testing.T) {
+	fresh := registerRequest{}
+	if errs := validateDocs(&fresh, true); len(errs) != 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if fresh.DocLife != DocMissing || fresh.DocOSCAID != DocMissing || fresh.DocRel != DocMissing {
+		t.Fatalf("new registration should default every document to MISSING: %+v", fresh)
+	}
+	older := registerRequest{DocLetter: DocVerified, DocID: DocVerified, DocMed: DocVerified}
+	validateDocs(&older, false)
+	if older.DocLife != "" {
+		t.Fatalf("older registration should keep later documents unrecorded, got %q", older.DocLife)
+	}
+	bad := registerRequest{DocLife: "MAYBE"}
+	if errs := validateDocs(&bad, true); errs["doc_life"] == "" {
+		t.Fatal("expected an error for an unknown document status")
+	}
+}
+
+func TestParseLifeDate(t *testing.T) {
+	errs := map[string]string{}
+	if got := parseLifeDate("2026-11-30", errs); got == nil || len(errs) != 0 {
+		t.Fatalf("valid date rejected: %v", errs)
+	}
+	if parseLifeDate("3000-01-01", errs); errs["proof_of_life_date"] == "" {
+		t.Fatal("future date accepted")
+	}
+	errs = map[string]string{}
+	if parseLifeDate("30/11/2026", errs); errs["proof_of_life_date"] == "" {
+		t.Fatal("bad format accepted")
+	}
+	if parseLifeDate("", map[string]string{}) != nil {
+		t.Fatal("empty date should be nil")
 	}
 }
 

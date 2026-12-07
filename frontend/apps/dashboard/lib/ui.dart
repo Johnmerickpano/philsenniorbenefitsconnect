@@ -75,11 +75,14 @@ class SectionHeader extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: t.titleLarge!.copyWith(fontSize: 17)),
+                Text(title, style: t.headlineMedium),
                 if (badge != null) ...[const SizedBox(width: 10), badge!],
               ],
             ),
-            if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle!, style: t.bodySmall)],
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(subtitle!, style: t.bodyMedium!.copyWith(color: PsbcColors.textMuted)),
+            ],
           ],
         ),
         if (actions.isNotEmpty)
@@ -97,15 +100,22 @@ class SectionCard extends StatelessWidget {
   final bool padBody;
 
   @override
-  Widget build(BuildContext context) => PsbcCard(
-    padding: EdgeInsets.zero,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 14), child: header),
-        padBody ? Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: child) : child,
-      ],
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      // Generous inset on wide screens (design screenshots); tighter on phones.
+      final pad = c.maxWidth > 700 ? 24.0 : 16.0;
+      return PsbcCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: EdgeInsets.fromLTRB(pad, pad + 4, pad, 20), child: header),
+            // Tables draw their own rounded box, so every body gets the same inset.
+            Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: child),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -419,11 +429,13 @@ String relationshipLabel(BuildContext context, String? value) => context.tr(swit
   'IN_LAW' => 'In-law',
   'OTHER_RELATIVE' => 'Other relative',
   'CAREGIVER' => 'Caregiver',
+  'NEIGHBOR' => 'Neighbor',
   _ => 'Other',
 });
 
 String conditionLabel(BuildContext context, String? value) => context.tr(switch (value) {
   'BEDRIDDEN' => 'Bedridden',
+  'SEVERELY_ILL' => 'Severely ill',
   'MOBILITY_IMPAIRED' => 'Mobility impaired',
   _ => 'Other condition',
 });

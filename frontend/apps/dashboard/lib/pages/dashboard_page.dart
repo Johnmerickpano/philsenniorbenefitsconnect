@@ -14,7 +14,7 @@ import '../widgets/record_dialogs.dart';
 import '../widgets/records_section.dart';
 import '../widgets/review_panel.dart';
 
-/// Overview for a Records Officer: what needs attention first (review queue,
+/// Overview for a Administrative Staff: what needs attention first (review queue,
 /// proxy documents), then records, payouts and Excel operations.
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -28,7 +28,7 @@ class DashboardPage extends ConsumerWidget {
         const _PageHeader(),
         const SizedBox(height: 20),
         const _SummaryStrip(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         LayoutBuilder(
           builder: (context, c) {
             final review = SectionCard(
@@ -36,9 +36,11 @@ class DashboardPage extends ConsumerWidget {
                 title: context.tr('Review queue'),
                 subtitle: context.tr('Records held until a staff member decides.'),
                 actions: [
-                  TextButton(
+                  OutlinedButton.icon(
                     onPressed: () => context.go('/review'),
-                    child: Text(openFlags > 0 ? 'Open queue (${Fmt.count(openFlags)})' : 'Open queue'),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: Text(openFlags > 0 ? 'Open queue (${Fmt.count(openFlags)})' : 'Open queue'),
                   ),
                 ],
               ),
@@ -116,9 +118,11 @@ class _PageHeader extends ConsumerWidget {
     final now = DateTime.now();
     final quarter = ref.watch(metaProvider).value?.currentQuarter;
     final details = [
-      DateFormat('EEEE, MMMM d, y').format(Fmt.manila(now)),
-      if (quarter != null && quarter.contains('-')) 'Reporting quarter ${quarter.split('-').reversed.join(' ')}',
-    ].join('  ·  ');
+      'City of Oroquieta',
+      if (quarter != null && quarter.contains('-')) '${quarter.split('-').reversed.join(' ')} Social Pension',
+      DateFormat('MMM d, y').format(Fmt.manila(now)),
+      if (profile != null) '${Fmt.greeting(now)}, ${profile.firstName}',
+    ].join(' · ');
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -129,9 +133,9 @@ class _PageHeader extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${Fmt.greeting(now)}, ${profile?.firstName ?? ''}', style: t.headlineMedium),
+            Text(context.tr('Dashboard Overview'), style: t.headlineMedium),
             const SizedBox(height: 4),
-            Text(details, style: t.bodySmall),
+            Text(details, style: t.bodyMedium!.copyWith(color: PsbcColors.textMuted)),
           ],
         ),
         Wrap(
@@ -145,8 +149,8 @@ class _PageHeader extends ConsumerWidget {
             ),
             FilledButton.icon(
               onPressed: () => showRecordForm(context),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(context.tr('Add record')),
+              icon: const Icon(Icons.person_add_alt_outlined, size: 19),
+              label: Text(context.tr('Register Beneficiary')),
             ),
           ],
         ),
@@ -155,91 +159,153 @@ class _PageHeader extends ConsumerWidget {
   }
 }
 
-/// Four key figures in one bordered strip (not four separate cards).
+/// Four key figures, each on its own soft card: uppercase label, icon tile,
+/// large figure and one small status pill (design screenshots).
 class _SummaryStrip extends ConsumerWidget {
   const _SummaryStrip();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PsbcCard(
-    padding: EdgeInsets.zero,
-    child: AsyncValueView<DashboardSummary>(
-      value: ref.watch(summaryProvider),
-      onRetry: () => ref.invalidate(summaryProvider),
-      compact: true,
-      loading: const Padding(padding: EdgeInsets.all(16), child: LoadingRows(rows: 2)),
-      builder: (context, s) {
-        final quarter = s.quarter.contains('-') ? s.quarter.split('-').reversed.join(' ') : s.quarter;
-        final activeShare = s.totalRecords == 0 ? 0.0 : s.activePensioners / s.totalRecords;
-        final tiles = [
-          StatCard(
-            label: context.tr('Beneficiary records'),
-            value: Fmt.count(s.totalRecords),
-            count: s.totalRecords,
-            footnote: Text(
-              s.addedThisQuarter > 0
-                  ? '+${Fmt.count(s.addedThisQuarter)} added in $quarter'
-                  : 'No new records in $quarter',
-            ),
-            onTap: () => context.go('/records'),
-          ),
-          StatCard(
-            label: context.tr('Active pensioners'),
-            value: Fmt.count(s.activePensioners),
-            count: s.activePensioners,
-            progress: activeShare,
-            footnote: Text('${(activeShare * 100).round()}% of all records'),
-          ),
-          StatCard(
-            label: context.tr('Authorized representatives'),
-            value: Fmt.count(s.representativeTotal),
-            count: s.representativeTotal,
-            footnote: Text(
-              s.awaitingDocumentCheck > 0
-                  ? '${Fmt.count(s.awaitingDocumentCheck)} awaiting document check'
-                  : 'All documents checked',
-              style: s.awaitingDocumentCheck > 0 ? const TextStyle(color: PsbcColors.warning) : null,
-            ),
-            onTap: () => context.go('/proxies'),
-          ),
-          StatCard(
-            label: context.tr('Awaiting review'),
-            value: Fmt.count(s.flaggedTotal),
-            count: s.flaggedTotal,
-            attention: s.flaggedTotal > 0,
-            footnote: Text(
-              s.flaggedTotal > 0
-                  ? '${Fmt.count(s.flaggedDuplicates)} possible duplicates · ${Fmt.count(s.flaggedDeceased)} deceased reports'
-                  : 'Nothing waiting',
-            ),
-            onTap: () => context.go('/review'),
-          ),
-        ];
-        return LayoutBuilder(
-          builder: (context, c) {
-            final perRow = c.maxWidth >= 900 ? 4 : 2;
-            final rows = <Widget>[];
-            for (var i = 0; i < tiles.length; i += perRow) {
-              if (i > 0) rows.add(const Divider());
-              rows.add(
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var j = i; j < i + perRow && j < tiles.length; j++) ...[
-                        if (j > i) const VerticalDivider(width: 1, thickness: 1, color: PsbcColors.border),
-                        Expanded(child: tiles[j]),
-                      ],
-                    ],
+  Widget build(BuildContext context, WidgetRef ref) => AsyncValueView<DashboardSummary>(
+    value: ref.watch(summaryProvider),
+    onRetry: () => ref.invalidate(summaryProvider),
+    compact: true,
+    loading: const PsbcCard(child: LoadingRows(rows: 2)),
+    builder: (context, s) {
+      final quarter = s.quarter.contains('-') ? s.quarter.split('-').reversed.join(' ') : s.quarter;
+      final activeShare = s.totalRecords == 0 ? 0 : (s.activePensioners * 100 / s.totalRecords).round();
+      final tiles = [
+        _StatTile(
+          label: context.tr('Active seniors'),
+          icon: Icons.elderly_rounded,
+          count: s.activePensioners,
+          pill: s.addedThisQuarter > 0 ? '+${Fmt.count(s.addedThisQuarter)} in $quarter' : '$activeShare% of records',
+          onTap: () => context.go('/records'),
+        ),
+        _StatTile(
+          label: context.tr('Review queue'),
+          icon: Icons.content_copy_rounded,
+          count: s.flaggedTotal,
+          pill: s.flaggedTotal > 0 ? '${Fmt.count(s.flaggedTotal)} flags' : 'Clear',
+          pillColors: s.flaggedTotal > 0
+              ? (const Color(0xFFFBF1D8), const Color(0xFF8A5A0B))
+              : (PsbcColors.successBg, PsbcColors.success),
+          onTap: () => context.go('/review'),
+        ),
+        _StatTile(
+          label: context.tr('Authorized reps'),
+          icon: Icons.family_restroom_rounded,
+          count: s.representativeTotal,
+          pill: s.awaitingDocumentCheck > 0 ? '${Fmt.count(s.awaitingDocumentCheck)} to check' : 'All checked',
+          pillColors: s.awaitingDocumentCheck > 0
+              ? (const Color(0xFFFBF1D8), const Color(0xFF8A5A0B))
+              : (PsbcColors.successBg, PsbcColors.success),
+          onTap: () => context.go('/proxies'),
+        ),
+        _StatTile(
+          label: context.tr('Beneficiary records'),
+          icon: Icons.groups_2_outlined,
+          count: s.totalRecords,
+          pill: '${Fmt.count(s.flaggedDeceased)} deceased reports',
+          pillColors: (const Color(0xFFE6EAE7), PsbcSoft.primary),
+          onTap: () => context.go('/records'),
+        ),
+      ];
+      return LayoutBuilder(
+        builder: (context, c) {
+          final perRow = c.maxWidth >= 1000 ? 4 : (c.maxWidth >= 520 ? 2 : 1);
+          const gap = 24.0;
+          final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [for (final tile in tiles) SizedBox(width: width, child: tile)],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.icon,
+    required this.count,
+    required this.pill,
+    this.pillColors = (PsbcColors.successBg, PsbcColors.success),
+    this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final int count;
+  final String pill;
+  final (Color, Color) pillColors;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: PsbcCard(
+        padding: const EdgeInsets.fromLTRB(20, 20, 18, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label.toUpperCase(),
+                    style: t.labelSmall!.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.9, fontSize: 12.5),
                   ),
                 ),
-              );
-            }
-            return Column(children: rows);
-          },
-        );
-      },
-    ),
-  );
+                // Icon in a small raised tile.
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: PsbcSoft.canvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.2),
+                    boxShadow: PsbcSoft.raised,
+                  ),
+                  child: Icon(icon, size: 19, color: PsbcSoft.primary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: CountUpText(
+                      value: count,
+                      format: Fmt.count,
+                      style: t.displaySmall!.copyWith(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Pill(pill, background: pillColors.$1, foreground: pillColors.$2),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// This quarter's payout schedules (from the payout schedule API).

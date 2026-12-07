@@ -117,7 +117,7 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 		ActorID: user.UUID(), ActorRole: string(user.Role), Action: ActionReport,
 		EntityType: entityType, EntityID: entityID, After: report, IPAddress: httpx.ClientIP(r),
 	}); err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "The report could not be saved. Please tell an administrator directly.")
+		httpx.Error(w, http.StatusInternalServerError, "The report could not be saved. Please tell the OSCA Head directly.")
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]string{"report_id": report.ReportID})

@@ -152,7 +152,7 @@ func (h *StaffHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	actor, _ := AuthenticatedUserFromContext(r.Context())
 	if target.UserID == actor.UUID() {
-		httpx.Error(w, http.StatusBadRequest, "You cannot change your own access. Ask another administrator.")
+		httpx.Error(w, http.StatusBadRequest, "You cannot change your own access. Another OSCA Head account must do it.")
 		return
 	}
 
@@ -166,7 +166,7 @@ func (h *StaffHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if count <= 1 {
-			httpx.Error(w, http.StatusConflict, "At least one active administrator is required.")
+			httpx.Error(w, http.StatusConflict, "At least one active OSCA Head account is required.")
 			return
 		}
 	}
@@ -213,7 +213,7 @@ func (h *StaffHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	actor, _ := AuthenticatedUserFromContext(r.Context())
 	if target.UserID == actor.UUID() {
-		httpx.Error(w, http.StatusBadRequest, "You cannot delete your own account. Ask another administrator.")
+		httpx.Error(w, http.StatusBadRequest, "You cannot delete your own account. Another OSCA Head account must do it.")
 		return
 	}
 	if IsAdminRole(target.UserRole) && target.IsActive {
@@ -223,7 +223,7 @@ func (h *StaffHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if count <= 1 {
-			httpx.Error(w, http.StatusConflict, "At least one active administrator is required.")
+			httpx.Error(w, http.StatusConflict, "At least one active OSCA Head account is required.")
 			return
 		}
 	}

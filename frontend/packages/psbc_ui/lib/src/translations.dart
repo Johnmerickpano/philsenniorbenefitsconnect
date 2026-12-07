@@ -224,9 +224,9 @@ const Map<String, Map<AppLanguage, String>> translations = {
   'Show password': {AppLanguage.ceb: 'Ipakita ang password', AppLanguage.fil: 'Ipakita ang password'},
   'Hide password': {AppLanguage.ceb: 'Tagoa ang password', AppLanguage.fil: 'Itago ang password'},
   'Forgot password?': {AppLanguage.ceb: 'Nakalimot sa password?', AppLanguage.fil: 'Nakalimutan ang password?'},
-  'Contact your OSCA administrator.': {
-    AppLanguage.ceb: 'Kontaka ang imong OSCA administrator.',
-    AppLanguage.fil: 'Makipag-ugnayan sa iyong OSCA administrator.',
+  'Contact the OSCA Head.': {
+    AppLanguage.ceb: 'Kontaka ang OSCA Head.',
+    AppLanguage.fil: 'Makipag-ugnayan sa OSCA Head.',
   },
   'Authorized OSCA personnel': {
     AppLanguage.ceb: 'Awtorisadong kawani sa OSCA',
@@ -281,8 +281,8 @@ const Map<String, Map<AppLanguage, String>> translations = {
   'Loading': {AppLanguage.ceb: 'Nagkarga', AppLanguage.fil: 'Naglo-load'},
   'CANCEL': {AppLanguage.ceb: 'KANSELAHA', AppLanguage.fil: 'KANSELAHIN'},
   'Close': {AppLanguage.ceb: 'Sirad-i', AppLanguage.fil: 'Isara'},
-  'Administrator': {AppLanguage.ceb: 'Administrator', AppLanguage.fil: 'Administrator'},
-  'Records Officer': {AppLanguage.ceb: 'Records Officer', AppLanguage.fil: 'Records Officer'},
+  'OSCA Head': {AppLanguage.ceb: 'OSCA Head', AppLanguage.fil: 'OSCA Head'},
+  'Administrative Staff': {AppLanguage.ceb: 'Administrative Staff', AppLanguage.fil: 'Administrative Staff'},
 
   // ---------- Sign-in page ----------
   'Serving our seniors, one accurate record at a time.': {

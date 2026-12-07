@@ -380,8 +380,6 @@ class _ScheduleFormState extends ConsumerState<_ScheduleForm> {
                 FilterChip(
                   label: Text(b.name),
                   selected: _barangays.contains(b.code),
-                  selectedColor: PsbcColors.mint,
-                  side: const BorderSide(color: PsbcColors.border),
                   onSelected: (on) => setState(() => on ? _barangays.add(b.code) : _barangays.remove(b.code)),
                 ),
             ],

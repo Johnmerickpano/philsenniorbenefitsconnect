@@ -78,9 +78,9 @@ func nonZeroTime(t time.Time) *time.Time {
 	return &t
 }
 
-// PasswordChangeAdminOnlyMessage: a Records Officer may not change their own password
+// PasswordChangeAdminOnlyMessage: Administrative Staff may not change their own password
 // (except the temporary one after a reset); an administrator resets it.
-const PasswordChangeAdminOnlyMessage = "Only an administrator can change your password. Ask an administrator to reset it in Staff Access."
+const PasswordChangeAdminOnlyMessage = "Only the OSCA Head can change your password. Ask the OSCA Head to reset it in Staff Access."
 
 // rememberCookieName marks a "Keep me signed in on this office device" session,
 // so token refreshes keep the cookies persistent.
@@ -160,9 +160,9 @@ func (h *SessionHandler) Login(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrInvalidCredentials):
 			httpx.Error(w, http.StatusUnauthorized, "Incorrect staff ID, email or password.")
 		case errors.Is(err, ErrAccountLocked):
-			httpx.Error(w, http.StatusLocked, "Too many failed attempts. This account is temporarily locked; try again later or contact your OSCA administrator.")
+			httpx.Error(w, http.StatusLocked, "Too many failed attempts. This account is temporarily locked; try again later or contact the OSCA Head.")
 		case errors.Is(err, ErrAccountInactive):
-			httpx.Error(w, http.StatusForbidden, "This account has been deactivated. Contact your OSCA administrator.")
+			httpx.Error(w, http.StatusForbidden, "This account has been deactivated. Contact the OSCA Head.")
 		default:
 			log.Printf("staff login failed: %v", err)
 			httpx.Error(w, http.StatusInternalServerError, "Sign-in could not be completed. Please try again.")
@@ -332,7 +332,7 @@ func (h *SessionHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		httpx.Error(w, http.StatusUnauthorized, "account is unavailable")
 		return
 	}
-	// Only administrators change their own password at will. Records Officers ask
+	// Only administrators change their own password at will. Administrative Staff ask
 	// an administrator (Staff Access > Reset password); after a reset they still
 	// choose their own password at the next sign-in (MustChangePassword), so the
 	// administrator never knows it.

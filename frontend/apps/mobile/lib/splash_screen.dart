@@ -4,9 +4,9 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import 'home_screen.dart';
 
-/// Opening animation (about 5 seconds) on a white background: the mark grows
-/// in, the name appears, the mark beats gently like a heart, then everything
-/// fades into the lookup screen. Tapping skips it; with the phone's
+/// Short splash (2 seconds) on a white background: the mark pops in, the name
+/// appears, the mark pulses once, then everything fades into the lookup
+/// screen. Tapping skips it; with the phone's
 /// "remove animations" setting it is shortened to a brief still logo.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, this.next = const HomeScreen()});
@@ -14,7 +14,7 @@ class SplashScreen extends StatefulWidget {
   /// Screen shown after the animation.
   final Widget next;
 
-  static const duration = Duration(seconds: 5);
+  static const duration = Duration(seconds: 2);
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -24,31 +24,31 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final AnimationController _c = AnimationController(vsync: this, duration: SplashScreen.duration);
   bool _left = false;
 
-  // Timeline, as fractions of the 5 seconds.
+  // Timeline, as fractions of the 2 seconds.
   late final _markIn = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.0, 0.26, curve: Curves.easeOutBack),
+    curve: const Interval(0.0, 0.32, curve: Curves.easeOutBack),
   );
   late final _markFade = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.0, 0.16, curve: Curves.easeOut),
+    curve: const Interval(0.0, 0.2, curve: Curves.easeOut),
   );
   late final _nameIn = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.22, 0.42, curve: Curves.easeOutCubic),
+    curve: const Interval(0.2, 0.45, curve: Curves.easeOutCubic),
   );
   late final _taglineIn = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.34, 0.56, curve: Curves.easeOutCubic),
+    curve: const Interval(0.3, 0.55, curve: Curves.easeOutCubic),
   );
   late final _footerIn = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.48, 0.66, curve: Curves.easeOut),
+    curve: const Interval(0.35, 0.6, curve: Curves.easeOut),
   );
-  late final _beat = CurvedAnimation(parent: _c, curve: const Interval(0.52, 0.84));
+  late final _beat = CurvedAnimation(parent: _c, curve: const Interval(0.55, 0.8));
   late final _out = CurvedAnimation(
     parent: _c,
-    curve: const Interval(0.9, 1.0, curve: Curves.easeIn),
+    curve: const Interval(0.84, 1.0, curve: Curves.easeIn),
   );
 
   @override
@@ -65,8 +65,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     if (_c.isAnimating || _c.isCompleted) return;
     if (MediaQuery.of(context).disableAnimations) {
       // Reduced motion: show the finished logo briefly, no movement.
-      _c.value = 0.88;
-      Future<void>.delayed(const Duration(milliseconds: 1200), _leave);
+      _c.value = 0.82;
+      Future<void>.delayed(const Duration(milliseconds: 800), _leave);
     } else {
       _c.forward();
     }
@@ -90,13 +90,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  /// Two soft heartbeats: 1.0 → 1.05 → 1.0, twice.
+  /// One soft pulse: 1.0 → 1.05 → 1.0.
   double _beatScale(double t) {
     if (t <= 0 || t >= 1) return 1;
-    final phase = (t * 2) % 1; // two beats
-    final pulse = phase < 0.35
-        ? Curves.easeOut.transform(phase / 0.35)
-        : 1 - Curves.easeInOut.transform((phase - 0.35) / 0.65);
+    final pulse = t < 0.35
+        ? Curves.easeOut.transform(t / 0.35)
+        : 1 - Curves.easeInOut.transform((t - 0.35) / 0.65);
     return 1 + 0.05 * pulse;
   }
 
@@ -168,24 +167,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               ),
                             ),
                             const Spacer(flex: 4),
-                            // Progress line and the office name.
+                            // The office name.
                             Opacity(
                               opacity: _footerIn.value.clamp(0, 1),
                               child: Column(
                                 children: [
-                                  SizedBox(
-                                    width: 120,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(2),
-                                      child: LinearProgressIndicator(
-                                        value: _c.value,
-                                        minHeight: 3,
-                                        backgroundColor: PsbcColors.primary.withValues(alpha: 0.12),
-                                        color: PsbcColors.primary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
                                   Text(
                                     'Office for Senior Citizens Affairs',
                                     textAlign: TextAlign.center,

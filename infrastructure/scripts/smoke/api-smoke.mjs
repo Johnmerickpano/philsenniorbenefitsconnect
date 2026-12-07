@@ -111,7 +111,7 @@ ok(r.status === 200 && r.json.applied, 'non-verified status change applied immed
 r = await call('POST', `/api/v1/beneficiaries/${idC}/status`, { status: 'ACTIVE' });
 
 // --- Proxy registry ---
-r = await call('POST', '/api/v1/proxies', { beneficiary_id: idC, rep_name: 'Ana Garcia', relationship: 'DAUGHTER', id_type: 'PhilSys', id_number: '1234-5678-4471', beneficiary_condition: 'BEDRIDDEN', home_visit: true, doc_letter: 'VERIFIED', doc_id: 'VERIFIED', doc_med: 'SUBMITTED' });
+r = await call('POST', '/api/v1/proxies', { beneficiary_id: idC, rep_name: 'Ana Garcia', relationship: 'DAUGHTER', id_type: 'PhilSys National ID', id_number: '1234-5678-4471', beneficiary_condition: 'BEDRIDDEN', home_visit: true, doc_letter: 'VERIFIED', doc_id: 'VERIFIED', doc_med: 'SUBMITTED' });
 ok(r.status === 201 && r.json.verification_status === 'PENDING', 'proxy registered (pending)');
 const repId = r.json.rep_id;
 r = await call('GET', '/api/v1/proxies');

@@ -12,30 +12,41 @@ class PsbcCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.color = PsbcColors.surface,
+    this.color,
     this.borderColor = PsbcColors.border,
     this.radius = PsbcRadii.card,
+    this.shadow = true,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+
+  /// Defaults to white (senior app) or the soft canvas tone (staff dashboard).
+  final Color? color;
   final Color? borderColor;
   final double radius;
+  final bool shadow;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(radius),
-      border: borderColor == null ? null : Border.all(color: borderColor!),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final soft = PsbcSurfaces.of(context).soft;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? (soft ? PsbcSoft.canvas : PsbcColors.surface),
+        borderRadius: BorderRadius.circular(radius),
+        // Staff dashboard: raised off the canvas by paired light/dark shadows, with a
+        // white top edge. Senior app: white card with a hairline border.
+        border: soft
+            ? Border.all(color: const Color(0xB3FFFFFF), width: 1.2)
+            : (borderColor == null ? null : Border.all(color: borderColor!)),
+        boxShadow: !shadow ? null : (soft ? PsbcSoft.card : PsbcShadows.card),
+      ),
+      child: child,
+    );
+  }
 }
 
-/// Compact text badge. Rectangular by default; the senior app passes
-/// `radius: PsbcRadii.pill` for its rounded badges.
+/// Compact, fully rounded text badge.
 class Pill extends StatelessWidget {
   const Pill(
     this.label, {
@@ -44,7 +55,7 @@ class Pill extends StatelessWidget {
     this.foreground = PsbcColors.neutralInk,
     this.icon,
     this.border,
-    this.radius = 4,
+    this.radius = PsbcRadii.pill,
   });
   final String label;
   final Color background;
@@ -55,7 +66,7 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
       color: background,
       borderRadius: BorderRadius.circular(radius),
@@ -105,17 +116,21 @@ class StatusPill extends StatelessWidget {
     final label = pendingDeath
         ? '${context.tr('Deceased')} · ${context.tr('pending verification')}'
         : statusLabel(context, status);
+    final soft = PsbcSurfaces.of(context).soft;
     final (Color bg, Color fg) = pendingDeath
         ? (PsbcColors.warningBg, PsbcColors.warning)
         : switch (status) {
             'ACTIVE' || 'VERIFIED' => (PsbcColors.successBg, PsbcColors.success),
-            'BEDRIDDEN_PROXY' => (PsbcColors.blueBg, PsbcColors.blueInk),
+            // Dashboard design: Bedridden/Proxy is a grey-green pill with forest-green text.
+            'BEDRIDDEN_PROXY' when soft => (const Color(0xFFE6EAE7), PsbcSoft.primary),
+            'BEDRIDDEN_PROXY' || 'TRANSFERRED' => (PsbcColors.blueBg, PsbcColors.blueInk),
             'PENDING_VERIFICATION' || 'FOR_REVIEW' => (PsbcColors.warningBg, PsbcColors.warning),
-            _ => (PsbcColors.neutralBg, PsbcColors.neutralInk), // deceased, transferred, inactive, archived
+            'DECEASED' => (PsbcColors.dangerBg, PsbcColors.danger),
+            _ => (PsbcColors.neutralBg, PsbcColors.neutralInk), // inactive, archived
           };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(PsbcRadii.pill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -374,61 +389,73 @@ class PsbcTable extends StatelessWidget {
 
   Widget _table(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: _hPad, vertical: 10),
-          decoration: const BoxDecoration(
-            color: PsbcColors.surfaceMuted,
-            border: Border.symmetric(horizontal: BorderSide(color: PsbcColors.border)),
-          ),
-          child: Row(
-            children: [
-              for (final c in columns)
-                Expanded(
-                  flex: c.flex,
-                  // Uppercase, letter-spaced column headers (design: ui.pdf).
-                  child: Text(
-                    c.label.toUpperCase(),
-                    textAlign: c.align,
-                    style: t.labelSmall!.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: PsbcColors.textMuted,
-                      letterSpacing: 0.9,
-                      fontSize: 11.5,
+    final soft = PsbcSurfaces.of(context).soft;
+    final line = soft ? PsbcSoft.line : PsbcColors.border;
+    // Rounded, bordered table box with a tinted header row (design screenshots).
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: soft ? PsbcSoft.canvas : PsbcColors.surface,
+        borderRadius: BorderRadius.circular(soft ? 16 : 12),
+        border: Border.all(color: line, width: soft ? 1.2 : 1),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: _hPad + (soft ? 2 : 0), vertical: soft ? 13 : 14),
+            decoration: BoxDecoration(
+              color: soft ? PsbcSoft.tableHead : PsbcColors.surfaceMuted,
+              border: Border(bottom: BorderSide(color: line)),
+            ),
+            child: Row(
+              children: [
+                for (final c in columns)
+                  Expanded(
+                    flex: c.flex,
+                    // Uppercase, letter-spaced column headers (design: ui.pdf).
+                    child: Text(
+                      c.label.toUpperCase(),
+                      textAlign: c.align,
+                      style: t.labelSmall!.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: PsbcColors.textMuted,
+                        letterSpacing: soft ? 1.0 : 0.8,
+                        fontSize: soft ? 12 : 11,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        for (var i = 0; i < rows.length; i++)
-          Material(
-            color: rowColors?[i] ?? Colors.transparent,
-            child: InkWell(
-              onTap: onRowTap == null ? null : () => onRowTap!(i),
-              // No hover tint and no hand cursor: rows stay still under the mouse.
-              hoverColor: Colors.transparent,
-              mouseCursor: MouseCursor.defer,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                padding: const EdgeInsets.symmetric(horizontal: _hPad, vertical: 8),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: PsbcColors.border)),
-                ),
-                child: Row(
-                  children: [
-                    for (var c = 0; c < columns.length; c++)
-                      Expanded(
-                        flex: columns[c].flex,
-                        child: Align(alignment: _align(columns[c].align), child: rows[i][c]),
-                      ),
-                  ],
+          for (var i = 0; i < rows.length; i++)
+            Material(
+              color: rowColors?[i] ?? Colors.transparent,
+              child: InkWell(
+                onTap: onRowTap == null ? null : () => onRowTap!(i),
+                // No hover tint and no hand cursor: rows stay still under the mouse.
+                hoverColor: Colors.transparent,
+                mouseCursor: MouseCursor.defer,
+                child: Container(
+                  constraints: BoxConstraints(minHeight: soft ? 64 : 60),
+                  padding: EdgeInsets.symmetric(horizontal: _hPad + (soft ? 2 : 0), vertical: soft ? 14 : 10),
+                  decoration: BoxDecoration(
+                    // The box draws the outer edge, so the last row has no line of its own.
+                    border: i == rows.length - 1 ? null : Border(bottom: BorderSide(color: line)),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var c = 0; c < columns.length; c++)
+                        Expanded(
+                          flex: columns[c].flex,
+                          child: Align(alignment: _align(columns[c].align), child: rows[i][c]),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -633,12 +660,18 @@ class InfoNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     if (!large) {
+      // Dashboard info boxes are soft rounded panels with a hairline edge; coloured
+      // notices (errors, warnings) keep their tint.
+      final soft = PsbcSurfaces.of(context).soft;
+      final plainInfo = soft && background == PsbcColors.info;
       return Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: soft ? const EdgeInsets.fromLTRB(18, 16, 18, 16) : const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(PsbcRadii.control),
-          border: Border(left: BorderSide(color: foreground, width: 3)),
+          color: plainInfo ? const Color(0xFFE9EEEA) : background,
+          borderRadius: BorderRadius.circular(soft ? 14 : PsbcRadii.control),
+          border: soft
+              ? Border.all(color: plainInfo ? const Color(0xFFD5DDD8) : foreground.withValues(alpha: 0.25))
+              : Border(left: BorderSide(color: foreground, width: 3)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -742,4 +775,59 @@ class CountText extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       value == null ? const SkeletonBox(width: 60, height: 28) : Text(Fmt.count(value), style: style);
+}
+
+/// Sunken text-field well of the staff dashboard: soft inner shadow along the
+/// top edge, light lower edge and a hairline border (design screenshots).
+/// Wrap a [TextField] whose decoration has no fill or enabled border.
+class SoftInset extends StatelessWidget {
+  const SoftInset({super.key, required this.child, this.radius = 14});
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _InsetPainter(radius),
+    child: child,
+  );
+}
+
+class _InsetPainter extends CustomPainter {
+  _InsetPainter(this.radius);
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius));
+    canvas.drawRRect(rrect, Paint()..color = PsbcSoft.well);
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawRRect(
+      rrect.shift(const Offset(1.5, 3)).inflate(5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..color = const Color(0x2E7C887F)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+    canvas.drawRRect(
+      rrect.shift(const Offset(-1.5, -3)).inflate(5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = const Color(0xB3FFFFFF)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      rrect.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = PsbcSoft.wellBorder,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _InsetPainter old) => old.radius != radius;
 }

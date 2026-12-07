@@ -46,8 +46,6 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
               ChoiceChip(
                 label: Text(context.tr(label)),
                 selected: _type == type,
-                selectedColor: PsbcColors.mint,
-                side: const BorderSide(color: PsbcColors.border),
                 onSelected: (_) => setState(() => _type = type),
               ),
           ],

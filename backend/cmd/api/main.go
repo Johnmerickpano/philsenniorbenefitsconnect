@@ -92,9 +92,9 @@ func main() {
 			return authService.Authenticate(auth.RequireRoles(roles...)(next))
 		}
 	}
-	// Any OSCA staff account (Administrator or Records Officer).
+	// Any OSCA staff account (OSCA Head or Administrative Staff).
 	staffOnly := withRoles(schema.RoleSuperAdmin, schema.RoleOSCAAdmin, schema.RoleOSCAStaff)
-	// Restricted data (full proxy details, restricted export): Records Officer clearance or higher.
+	// Restricted data (full proxy details, restricted export): Administrative Staff clearance or higher.
 	recordsOfficer := withRoles(schema.RoleSuperAdmin, schema.RoleOSCAAdmin, schema.RoleOSCAStaff)
 	// Staff Access and Settings.
 	adminOnly := withRoles(schema.RoleSuperAdmin, schema.RoleOSCAAdmin)
@@ -157,6 +157,7 @@ func main() {
 	// Proxy & bedridden registry. Lists are masked; details are restricted and audit-logged.
 	mux.Handle("GET /api/v1/proxies", staffOnly(proxyHandler.List))
 	mux.Handle("POST /api/v1/proxies", staffOnly(proxyHandler.Register))
+	mux.Handle("GET /api/v1/proxies/capacity", staffOnly(proxyHandler.Capacity))
 	mux.Handle("GET /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Details))
 	mux.Handle("PATCH /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Update))
 

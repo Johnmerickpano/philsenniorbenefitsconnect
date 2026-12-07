@@ -40,9 +40,9 @@ func IsStaffRole(role schema.UserRole) bool { return isStaffRole(role) }
 func RoleLabel(role schema.UserRole) string {
 	switch role {
 	case schema.RoleSuperAdmin, schema.RoleOSCAAdmin:
-		return "Administrator"
+		return "OSCA Head"
 	case schema.RoleOSCAStaff:
-		return "Records Officer"
+		return "Administrative Staff"
 	default:
 		return string(role)
 	}

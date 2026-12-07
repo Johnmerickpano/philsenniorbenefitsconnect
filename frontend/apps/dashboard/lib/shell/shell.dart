@@ -32,19 +32,19 @@ class _NavItem {
 }
 
 const _overview = [
-  _NavItem('/', 'Dashboard', Icons.speed_rounded),
+  _NavItem('/', 'Dashboard', Icons.space_dashboard_outlined),
   _NavItem('/records', 'Beneficiary Records', Icons.groups_2_outlined),
-  _NavItem('/review', 'Review Queue', Icons.flag_outlined, badge: true),
-  _NavItem('/proxies', 'Proxy & Bedridden', Icons.bed_outlined),
-  _NavItem('/batch', 'Excel Batch & Reports', Icons.description_outlined),
+  _NavItem('/review', 'Review Queue', Icons.fact_check_outlined, badge: true),
+  _NavItem('/proxies', 'Proxy & Bedridden', Icons.personal_injury_outlined),
+  _NavItem('/batch', 'Excel Batch & Reports', Icons.table_view_outlined),
   _NavItem('/payouts', 'Payout Schedules', Icons.calendar_month_outlined),
 ];
 const _administration = [
   _NavItem('/audit', 'Audit Log', Icons.history_rounded, adminOnly: true),
   _NavItem('/staff', 'Staff Access', Icons.manage_accounts_outlined, adminOnly: true),
   _NavItem('/settings', 'Settings', Icons.settings_outlined, adminOnly: true),
-  _NavItem('/security', 'Security Reports', Icons.gpp_maybe_outlined, adminOnly: true, securityBadge: true),
-  _NavItem('/profile', 'My Profile', Icons.account_circle_outlined),
+  _NavItem('/security', 'Security Reports', Icons.shield_outlined, adminOnly: true, securityBadge: true),
+  _NavItem('/profile', 'My Profile', Icons.person_outline_rounded),
 ];
 
 /// Sidebar + top bar around every signed-in page.
@@ -78,10 +78,10 @@ class _AppShellState extends State<AppShell> {
       final wide = c.maxWidth >= 1100;
       final sidebar = _Sidebar(location: widget.location);
       return Scaffold(
-        drawer: wide ? null : Drawer(width: 260, child: sidebar),
+        drawer: wide ? null : Drawer(width: 248, backgroundColor: PsbcSoft.canvas, child: sidebar),
         body: Row(
           children: [
-            if (wide) SizedBox(width: 248, child: sidebar),
+            if (wide) SizedBox(width: 240, child: sidebar),
             Expanded(
               child: Column(
                 children: [
@@ -98,7 +98,7 @@ class _AppShellState extends State<AppShell> {
                             child: Text(
                               'PhilSenior Benefits Connect · Office for Senior Citizens Affairs, City of Oroquieta',
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelSmall!.copyWith(color: PsbcColors.textSubtle),
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
                         ],
@@ -127,13 +127,13 @@ class _Sidebar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          padding: const EdgeInsets.fromLTRB(10, 18, 10, 6),
           child: Text(
             context.tr(label).toUpperCase(),
             style: t.labelSmall!.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: PsbcColors.textMuted,
-              letterSpacing: 1.2,
+              letterSpacing: 0.9,
               fontSize: 11.5,
             ),
           ),
@@ -144,28 +144,28 @@ class _Sidebar extends ConsumerWidget {
     );
     return Container(
       decoration: const BoxDecoration(
-        color: PsbcColors.surface,
-        border: Border(right: BorderSide(color: PsbcColors.border)),
+        color: PsbcSoft.canvas,
+        border: Border(right: BorderSide(color: PsbcSoft.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(padding: EdgeInsets.fromLTRB(16, 18, 16, 8), child: PsbcWordmark(logoSize: 36)),
-          const Divider(),
+          const Padding(padding: EdgeInsets.fromLTRB(20, 18, 14, 0), child: _BrandHeader()),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               children: [section('Overview', _overview), section('Administration', _administration)],
             ),
           ),
-          // Office note in a rounded box at the bottom (design: ui.pdf).
+          // Office note in a white card at the bottom.
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+            margin: const EdgeInsets.fromLTRB(14, 8, 14, 14),
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             decoration: BoxDecoration(
-              color: PsbcColors.cream,
-              borderRadius: BorderRadius.circular(PsbcRadii.card),
-              border: Border.all(color: PsbcColors.border),
+              color: PsbcSoft.canvas,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white, width: 1.2),
+              boxShadow: PsbcSoft.raised,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,18 +175,18 @@ class _Sidebar extends ConsumerWidget {
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
-                      child: Icon(Icons.lock_outline, size: 14, color: PsbcColors.textMuted),
+                      child: Icon(Icons.lock_outline_rounded, size: 16, color: PsbcColors.textMuted),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         context.tr('Updates, imports and exports are logged to your staff ID.'),
-                        style: t.labelSmall,
+                        style: t.bodySmall!.copyWith(height: 1.45),
                       ),
                     ),
                   ],
                 ),
-                // Records Officers report security incidents to the administrators
+                // Administrative Staff report security incidents to the administrators
                 // (administrators receive them on the Security Reports page).
                 if (!isAdmin) ...[
                   const SizedBox(height: 6),
@@ -205,12 +205,12 @@ class _Sidebar extends ConsumerWidget {
                     label: Text(context.tr('Report a security concern')),
                   ),
                 ],
-                const SizedBox(height: 10),
+                const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(color: PsbcSoft.line)),
                 Text(
                   'Office for Senior Citizens Affairs',
-                  style: t.labelSmall!.copyWith(fontWeight: FontWeight.w700, color: PsbcColors.heading),
+                  style: t.bodySmall!.copyWith(fontWeight: FontWeight.w600, color: PsbcColors.heading),
                 ),
-                Text('City of Oroquieta, Misamis Occidental', style: t.labelSmall),
+                Text('City of Oroquieta, Misamis Occidental', style: t.bodySmall!.copyWith(height: 1.45)),
               ],
             ),
           ),
@@ -229,44 +229,64 @@ class _NavTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final openFlags = item.badge ? ref.watch(openFlagsProvider).value ?? 0 : 0;
     final openReports = item.securityBadge ? ref.watch(securityReportsProvider).value?.$2 ?? 0 : 0;
-    // Active: light green tint with a left accent bar (green marks the current location only).
+    // Active: filled forest-green pill with white icon and text.
+    Widget badge(int count, Color bg, Color fg) => Container(
+      constraints: const BoxConstraints(minWidth: 22),
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(PsbcRadii.pill)),
+      child: Text(
+        Fmt.count(count),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Semantics(
         selected: active,
-        child: Material(
-          color: active ? PsbcColors.mint : Colors.transparent,
-          borderRadius: BorderRadius.circular(PsbcRadii.control),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              Scaffold.maybeOf(context)?.closeDrawer();
-              context.go(item.path);
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: active ? PsbcColors.primary : Colors.transparent, width: 3)),
-              ),
-              padding: const EdgeInsets.fromLTRB(9, 9, 10, 9),
-              child: Row(
-                children: [
-                  Icon(item.icon, size: 18, color: active ? PsbcColors.primary : PsbcColors.textMuted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      context.tr(item.label),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        color: active ? PsbcColors.primaryInk : PsbcColors.text,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: active
+                ? [
+                    const BoxShadow(color: Color(0x4D144237), blurRadius: 16, offset: Offset(2, 6)),
+                  ]
+                : null,
+          ),
+          child: Material(
+            color: active ? PsbcSoft.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Scaffold.maybeOf(context)?.closeDrawer();
+                context.go(item.path);
+              },
+              hoverColor: active ? Colors.transparent : PsbcSoft.primary.withValues(alpha: 0.05),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                child: Row(
+                  children: [
+                    Icon(item.icon, size: 19, color: active ? Colors.white : PsbcColors.textMuted),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        context.tr(item.label),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                          letterSpacing: -0.1,
+                          color: active ? Colors.white : const Color(0xFF3B443F),
+                        ),
                       ),
                     ),
-                  ),
-                  if (openFlags > 0)
-                    Pill(Fmt.count(openFlags), background: PsbcColors.warningBg, foreground: PsbcColors.warning),
-                  if (openReports > 0)
-                    Pill(Fmt.count(openReports), background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
-                ],
+                    if (openFlags > 0)
+                      badge(openFlags, active ? const Color(0xFFFBF1D8) : const Color(0xFFFBF1D8), const Color(0xFF8A5A0B)),
+                    if (openReports > 0)
+                      badge(openReports, const Color(0xFFF7E4E6), const Color(0xFF9F1D2B)),
+                  ],
+                ),
               ),
             ),
           ),
@@ -283,15 +303,15 @@ class _TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
-    if (profile == null) return const SizedBox(height: 60);
+    if (profile == null) return const SizedBox(height: 64);
     final openFlags = ref.watch(openFlagsProvider).value ?? 0;
     final t = Theme.of(context).textTheme;
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
       decoration: const BoxDecoration(
-        color: PsbcColors.surface,
-        border: Border(bottom: BorderSide(color: PsbcColors.border)),
+        color: PsbcSoft.canvas,
+        border: Border(bottom: BorderSide(color: PsbcSoft.line)),
       ),
       child: Row(
         children: [
@@ -305,18 +325,32 @@ class _TopBar extends ConsumerWidget {
             child: Align(alignment: Alignment.centerLeft, child: _GlobalSearch()),
           ),
           const SizedBox(width: 12),
-          IconButton(
-            tooltip: openFlags > 0 ? 'Review queue: ${Fmt.count(openFlags)} waiting' : 'Review queue: nothing waiting',
-            onPressed: () => context.go('/review'),
-            icon: Badge(
-              isLabelVisible: openFlags > 0,
-              backgroundColor: PsbcColors.warning,
-              label: Text(Fmt.count(openFlags)),
-              child: const Icon(Icons.notifications_none_rounded, size: 22, color: PsbcColors.primaryInk),
+          // Bell in a raised soft tile.
+          DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), boxShadow: PsbcSoft.raised),
+            child: IconButton(
+              tooltip: openFlags > 0 ? 'Review queue: ${Fmt.count(openFlags)} waiting' : 'Review queue: nothing waiting',
+              onPressed: () => context.go('/review'),
+              style: IconButton.styleFrom(
+                backgroundColor: PsbcSoft.canvas,
+                fixedSize: const Size(40, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Colors.white, width: 1.2),
+                ),
+              ),
+              icon: Badge(
+                isLabelVisible: openFlags > 0,
+                backgroundColor: const Color(0xFFFBF1D8),
+                textColor: const Color(0xFF8A5A0B),
+                offset: const Offset(8, -8),
+                label: Text(Fmt.count(openFlags), style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: const Icon(Icons.notifications_none_rounded, size: 22, color: PsbcColors.primaryInk),
+              ),
             ),
           ),
           const SizedBox(width: 12),
-          Container(width: 1, height: 28, color: PsbcColors.border),
+          Container(width: 1, height: 36, color: PsbcSoft.line),
           const SizedBox(width: 12),
           // Name and avatar open the user's own profile.
           Tooltip(
@@ -330,15 +364,11 @@ class _TopBar extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     CircleAvatar(
-                      radius: 16,
-                      backgroundColor: PsbcColors.mint,
+                      radius: 18,
+                      backgroundColor: PsbcSoft.avatar,
                       child: Text(
                         profile.initials,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: PsbcColors.primaryInk,
-                          fontSize: 12.5,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: PsbcSoft.primary, fontSize: 15),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -348,7 +378,7 @@ class _TopBar extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(profile.fullName, style: t.titleSmall!.copyWith(fontSize: 13.5)),
-                          Text('${context.tr(profile.roleLabel)} · ${profile.staffId}', style: t.labelSmall),
+                          Text('${context.tr(profile.roleLabel)} · ${profile.staffId}', style: t.bodySmall),
                         ],
                       ),
                   ],
@@ -358,9 +388,8 @@ class _TopBar extends ConsumerWidget {
           ),
           const SizedBox(width: 12),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
             onPressed: () => ref.read(authProvider.notifier).signOut(),
-            icon: const Icon(Icons.logout_rounded, size: 18),
+            icon: const Icon(Icons.logout_rounded, size: 18, color: PsbcColors.heading),
             label: Text(context.tr('Sign out')),
           ),
         ],
@@ -410,7 +439,7 @@ class _GlobalSearchState extends ConsumerState<_GlobalSearch> {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 520),
+    constraints: const BoxConstraints(maxWidth: 384),
     child: SearchAnchor(
       searchController: _controller,
       viewHintText: context.tr('Search OSCA ID, full name or barangay'),
@@ -422,15 +451,16 @@ class _GlobalSearchState extends ConsumerState<_GlobalSearch> {
         hintText: context.tr('Search OSCA ID, full name or barangay'),
         leading: const Icon(Icons.search, color: PsbcColors.textMuted, size: 20),
         elevation: const WidgetStatePropertyAll(0),
-        backgroundColor: const WidgetStatePropertyAll(PsbcColors.surface),
-        constraints: const BoxConstraints(minHeight: 38, maxHeight: 38),
+        backgroundColor: const WidgetStatePropertyAll(PsbcSoft.well),
+        constraints: const BoxConstraints(minHeight: 40, maxHeight: 40),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(PsbcRadii.control),
-            side: const BorderSide(color: PsbcColors.borderStrong),
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: PsbcSoft.wellBorder),
           ),
         ),
-        hintStyle: const WidgetStatePropertyAll(TextStyle(color: PsbcColors.textSubtle, fontSize: 13.5)),
+        hintStyle: const WidgetStatePropertyAll(TextStyle(color: PsbcColors.textMuted, fontSize: 14.5)),
       ),
       suggestionsBuilder: (context, controller) async {
         await _search(controller.text);
@@ -447,7 +477,7 @@ class _GlobalSearchState extends ConsumerState<_GlobalSearch> {
             ListTile(
               leading: Icon(
                 r['kind'] == 'BARANGAY' ? Icons.location_on_outlined : Icons.person_outline,
-                color: PsbcColors.primary,
+                color: PsbcSoft.primary,
               ),
               title: Text('${r['display_name']}'),
               subtitle: Text(
@@ -468,5 +498,17 @@ class _GlobalSearchState extends ConsumerState<_GlobalSearch> {
         ];
       },
     ),
+  );
+}
+
+/// Sidebar header: the PhilSenior logo (hand-and-family mark with
+/// "PHILSENIOR / BENEFITS CONNECT").
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: Alignment.centerLeft,
+    child: PsbcWordmark(logoSize: 40),
   );
 }

@@ -30,7 +30,7 @@ class ProxyPage extends StatelessWidget {
           icon: Icons.shield_outlined,
           title: context.tr('Sensitive details are protected'),
           message: context.tr(
-            'Representative IDs are masked. Full details require Records Officer clearance and every view is audit-logged.',
+            'Representative IDs are masked. Full details require Administrative Staff clearance and every view is audit-logged.',
           ),
         ),
       ],

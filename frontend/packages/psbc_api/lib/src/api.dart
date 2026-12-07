@@ -117,6 +117,12 @@ class PsbcApi {
 
   Future<Json> registerProxy(Json form) async => (await client.post('/api/v1/proxies', form) as Map).cast();
 
+  /// Active (not revoked) representatives of a beneficiary and the maximum allowed.
+  Future<({int active, int max})> proxyCapacity(String beneficiaryId) async {
+    final json = await client.get('/api/v1/proxies/capacity', {'beneficiary_id': beneficiaryId}) as Map;
+    return (active: (json['active'] as num?)?.toInt() ?? 0, max: (json['max'] as num?)?.toInt() ?? 3);
+  }
+
   Future<ProxyEntry> updateProxy(String beneficiaryId, String repId, Json changes) async =>
       ProxyEntry((await client.patch('/api/v1/proxies/$beneficiaryId/$repId', changes) as Map).cast());
 

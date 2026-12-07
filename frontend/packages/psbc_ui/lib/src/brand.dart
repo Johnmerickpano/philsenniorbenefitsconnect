@@ -34,7 +34,7 @@ class PsbcLogoMark extends StatelessWidget {
 }
 
 /// "PHILSENIOR / BENEFITS CONNECT" wordmark with the mark. The lettering uses
-/// the app's own typeface (Inter on the dashboard, Roboto in the senior app):
+/// the app's own typeface (Plus Jakarta Sans on the dashboard, Roboto in the senior app):
 /// a heavy, letter-spaced name over a light, widely spaced tagline.
 class PsbcWordmark extends StatelessWidget {
   const PsbcWordmark({super.key, this.logoSize = 44, this.light = false});
@@ -45,8 +45,9 @@ class PsbcWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = light ? Colors.white : PsbcColors.primary;
-    final tagline = light ? Colors.white.withValues(alpha: 0.78) : PsbcColors.primary;
+    // Logo colours: deep emerald name over a lighter mint tagline.
+    final name = light ? Colors.white : PsbcColors.brandEmerald;
+    final tagline = light ? Colors.white.withValues(alpha: 0.78) : PsbcColors.brandMint;
     return Semantics(
       label: 'PhilSenior Benefits Connect',
       child: ExcludeSemantics(
@@ -206,5 +207,29 @@ class LanguageSwitcher extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Staff dashboard brand mark: a white shield-check on a rounded forest-green tile.
+class PsbcShieldMark extends StatelessWidget {
+  const PsbcShieldMark({super.key, this.size = 44});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: PsbcSoft.primary,
+      borderRadius: BorderRadius.circular(size * 0.27),
+      boxShadow: [
+        BoxShadow(
+          color: PsbcSoft.primary.withValues(alpha: 0.35),
+          blurRadius: size * 0.3,
+          offset: Offset(0, size * 0.1),
+        ),
+      ],
+    ),
+    child: Icon(Icons.verified_user_outlined, color: Colors.white, size: size * 0.52),
   );
 }

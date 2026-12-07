@@ -76,39 +76,56 @@ class _BatchPanelState extends ConsumerState<BatchPanel> {
         final file = detail.files.first;
         await _import(file.name, await file.readAsBytes());
       },
+      // Sunken well with a soft inner shadow and a light dashed edge (design screenshot).
       child: CustomPaint(
-        painter: _DashedBorder(color: _dragging ? PsbcColors.primary : PsbcColors.borderStrong),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-          decoration: BoxDecoration(
-            color: _dragging ? PsbcColors.mint : PsbcColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(PsbcRadii.card),
-          ),
+        painter: _DropWell(
+          fill: _dragging ? PsbcSoft.selected : PsbcSoft.well,
+          dash: _dragging ? PsbcSoft.primary : const Color(0xFFD2D6CF),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 36, 28, 30),
           child: Column(
             children: [
               SizedBox(
-                width: 32,
-                height: 32,
+                width: 36,
+                height: 36,
                 child: _uploading
-                    ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : const Icon(Icons.upload_file_outlined, color: PsbcColors.textMuted, size: 32),
+                    ? const Padding(padding: EdgeInsets.all(5), child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Icon(Icons.upload_file_outlined, color: Color(0xFF3B443F), size: 36),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 20),
               Text(
                 context.tr(_uploading ? 'Validating rows…' : 'Drop masterlist .xlsx to import'),
-                style: t.titleMedium,
+                style: t.titleMedium!.copyWith(fontSize: 17, fontWeight: FontWeight.w500),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 4),
-              Text(
-                context.tr('Rows are validated and possible duplicates are flagged before saving'),
-                style: t.bodySmall,
-                textAlign: TextAlign.center,
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Text(
+                  context.tr('Rows are validated and possible duplicates are flagged before saving'),
+                  style: t.bodyMedium!.copyWith(color: PsbcColors.textMuted, fontSize: 15, height: 1.45),
+                  textAlign: TextAlign.center,
+                ),
               ),
-              const SizedBox(height: 14),
-              FilledButton(onPressed: _uploading ? null : _choose, child: Text(context.tr('Choose file'))),
+              const SizedBox(height: 22),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 50),
+                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600),
+                  elevation: 6,
+                ),
+                onPressed: _uploading ? null : _choose,
+                child: Text(context.tr('Choose file')),
+              ),
+              const SizedBox(height: 10),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: PsbcSoft.primary,
+                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
                 onPressed: () async {
                   try {
                     saveFile(await ref.read(apiProvider).importTemplate());
@@ -116,7 +133,7 @@ class _BatchPanelState extends ConsumerState<BatchPanel> {
                     if (context.mounted) toast(context, errorText(e), error: true);
                   }
                 },
-                icon: const Icon(Icons.download_rounded, size: 16),
+                icon: const Icon(Icons.download_rounded, size: 19),
                 label: Text(context.tr('Download template')),
               ),
             ],
@@ -187,7 +204,7 @@ class _BatchPanelState extends ConsumerState<BatchPanel> {
             const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: PsbcColors.border),
+                border: Border.all(color: PsbcSoft.line),
                 borderRadius: BorderRadius.circular(PsbcRadii.control),
               ),
               child: Column(
@@ -311,7 +328,7 @@ class _JobRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: PsbcColors.border)),
+          border: Border(bottom: BorderSide(color: PsbcSoft.line)),
         ),
         child: Row(
           children: [
@@ -527,24 +544,54 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
   }
 }
 
-class _DashedBorder extends CustomPainter {
-  _DashedBorder({required this.color});
-  final Color color;
+/// Sunken drop zone: well fill, soft inner shadow along the edge, white lower
+/// highlight and a light dashed border.
+class _DropWell extends CustomPainter {
+  _DropWell({required this.fill, required this.dash});
+  final Color fill;
+  final Color dash;
+
+  static const _radius = Radius.circular(PsbcRadii.card + 2);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, _radius);
+    canvas.drawRRect(rrect, Paint()..color = fill);
+
+    // Inner shadow: blurred strokes clipped to the well (dark top-left, light bottom-right).
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawRRect(
+      rrect.shift(const Offset(3, 4)).inflate(6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..color = const Color(0x267C887F)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+    canvas.drawRRect(
+      rrect.shift(const Offset(-3, -4)).inflate(6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 12
+        ..color = const Color(0x99FFFFFF)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    canvas.restore();
+
+    // Dashed edge, drawn just inside the well.
     final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.6
+      ..color = dash
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(PsbcRadii.card));
-    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
-      for (double d = 0; d < metric.length; d += 10) {
-        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+    for (final metric in (Path()..addRRect(rrect.deflate(1.5))).computeMetrics()) {
+      for (double d = 0; d < metric.length; d += 11) {
+        canvas.drawPath(metric.extractPath(d, d + 6), paint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DashedBorder old) => old.color != color;
+  bool shouldRepaint(covariant _DropWell old) => old.fill != fill || old.dash != dash;
 }

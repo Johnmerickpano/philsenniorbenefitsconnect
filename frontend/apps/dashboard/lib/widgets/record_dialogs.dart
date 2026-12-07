@@ -278,8 +278,6 @@ class _StatusDialogState extends ConsumerState<_StatusDialog> {
                   label: Text(statusLabel(context, s)),
                   selected: _status == s,
                   onSelected: (_) => setState(() => _status = s),
-                  selectedColor: PsbcColors.mint,
-                  side: const BorderSide(color: PsbcColors.border),
                 ),
             ],
           ),

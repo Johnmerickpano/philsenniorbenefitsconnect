@@ -9,7 +9,7 @@ import '../ui.dart';
 Future<void> showChangeOwnPasswordDialog(BuildContext context) =>
     showDialog(context: context, builder: (_) => const ChangeOwnPasswordDialog());
 
-/// An administrator changes their own password. Records Officers cannot (the API
+/// An administrator changes their own password. Administrative Staff cannot (the API
 /// refuses); an administrator resets theirs instead.
 class ChangeOwnPasswordDialog extends ConsumerStatefulWidget {
   const ChangeOwnPasswordDialog({super.key});

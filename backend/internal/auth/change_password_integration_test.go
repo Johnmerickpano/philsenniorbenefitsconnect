@@ -120,7 +120,7 @@ func TestChangePasswordEndsOtherSessionsIntegration(t *testing.T) {
 	}
 }
 
-// TestRecordsOfficerPasswordChangeIntegration: a Records Officer cannot change
+// TestRecordsOfficerPasswordChangeIntegration: a Administrative Staff cannot change
 // their own password, except the temporary one an administrator set.
 func TestRecordsOfficerPasswordChangeIntegration(t *testing.T) {
 	if os.Getenv("PSBC_INTEGRATION_TEST") != "1" {
@@ -170,7 +170,7 @@ func TestRecordsOfficerPasswordChangeIntegration(t *testing.T) {
 
 	// Blocked, and the password stays the same.
 	if rec := change("Officer-pass-123", "Officer-new-456"); rec.Code != http.StatusForbidden ||
-		!strings.Contains(rec.Body.String(), "Only an administrator") {
+		!strings.Contains(rec.Body.String(), "Only the OSCA Head") {
 		t.Fatalf("officer change: %d %s, want 403", rec.Code, rec.Body.String())
 	}
 	if _, err := service.Login(ctx, "ITEST-"+suffix, "Officer-pass-123"); err != nil {

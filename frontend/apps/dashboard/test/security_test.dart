@@ -16,7 +16,7 @@ Map<String, dynamic> profile({required bool admin}) => {
   'full_name': admin ? 'Ada Admin' : 'Rhea Officer',
   'staff_id': admin ? 'OSCA-0001' : 'OSCA-0002',
   'role': admin ? 'OSCA_ADMIN' : 'OSCA_STAFF',
-  'role_label': admin ? 'Administrator' : 'Records Officer',
+  'role_label': admin ? 'OSCA Head' : 'Administrative Staff',
   'is_admin': admin,
   'must_change_password': false,
 };

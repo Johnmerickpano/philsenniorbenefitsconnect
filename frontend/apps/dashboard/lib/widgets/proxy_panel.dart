@@ -78,14 +78,13 @@ class _ProxyListState extends ConsumerState<ProxyList> {
           builder: (context, page) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Divider(),
               for (final e in page.items) _ProxyRow(entry: e),
               if (widget.compact)
                 Container(
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: PsbcColors.cream,
+                    color: PsbcSoft.canvas,
                     borderRadius: BorderRadius.circular(PsbcRadii.control),
                   ),
                   child: Row(
@@ -128,11 +127,14 @@ class _ProxyRow extends StatelessWidget {
           context: context,
           builder: (_) => _ProxyDetails(entry: e),
         ),
+        // One rounded, bordered card per representative (design screenshots).
         child: Container(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: PsbcColors.border)),
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: PsbcSoft.line),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
           child: LayoutBuilder(
             builder: (context, c) {
               final beneficiary = Column(
@@ -143,7 +145,9 @@ class _ProxyRow extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        e.condition == 'BEDRIDDEN' ? Icons.bed_outlined : Icons.accessible_rounded,
+                        e.condition == 'BEDRIDDEN' || e.condition == 'SEVERELY_ILL'
+                            ? Icons.bed_outlined
+                            : Icons.accessible_rounded,
                         size: 14,
                         color: PsbcColors.textMuted,
                       ),
@@ -177,6 +181,9 @@ class _ProxyRow extends StatelessWidget {
                   DocChip(label: 'LETTER', status: e.docLetter),
                   DocChip(label: 'ID', status: e.docId),
                   DocChip(label: 'MED', status: e.docMed),
+                  if (e.docOscaId != null) DocChip(label: 'OSCA ID', status: e.docOscaId!),
+                  if (e.docRelationship != null) DocChip(label: 'REL', status: e.docRelationship!),
+                  if (e.docLife != null) DocChip(label: 'LIFE', status: e.docLife!),
                 ],
               );
               // Design (ui.pdf): BENEFICIARY | PROXY with small labels, then the
@@ -242,15 +249,27 @@ class _ProxyDetails extends ConsumerStatefulWidget {
 }
 
 class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
-  Map<String, String>? _docs;
+  Map<String, String?>? _docs;
   bool? _homeVisit;
+  final _lifeDate = TextEditingController();
+  bool _lifeDateLoaded = false;
+  Map<String, String> _errors = {};
+
+  @override
+  void dispose() {
+    _lifeDate.dispose();
+    super.dispose();
+  }
 
   Future<void> _save({bool revoke = false}) async {
     try {
       await ref.read(apiProvider).updateProxy(widget.entry.beneficiaryId, widget.entry.repId, {
-        if (_docs != null) 'doc_letter': _docs!['LETTER'],
-        if (_docs != null) 'doc_id': _docs!['ID'],
-        if (_docs != null) 'doc_med': _docs!['MED'],
+        // Only documents that have a value are sent: older registrations may
+        // leave the later-added ones unrecorded.
+        if (_docs != null)
+          for (final MapEntry(:key, :value) in _docs!.entries)
+            key: ?value,
+        if (_lifeDateLoaded) 'proof_of_life_date': _lifeDate.text.trim(),
         if (_homeVisit != null) 'home_visit': _homeVisit,
         if (revoke) 'revoke': true,
       });
@@ -258,6 +277,9 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
       Navigator.pop(context);
       ref.refreshData();
       toast(context, context.tr(revoke ? 'Representative revoked.' : 'Representative updated.'));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errors = e.fields);
+      if (mounted) toast(context, errorText(e), error: true);
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
     }
@@ -295,8 +317,19 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
         compact: true,
         loading: const LoadingRows(rows: 6),
         builder: (context, d) {
-          _docs ??= {'LETTER': d.docLetter, 'ID': d.docId, 'MED': d.docMed};
+          _docs ??= {
+            'doc_letter': d.docLetter,
+            'doc_id': d.docId,
+            'doc_med': d.docMed,
+            'doc_osca_id': d.docOscaId,
+            'doc_relationship': d.docRelationship,
+            'doc_life': d.docLife,
+          };
           _homeVisit ??= d.homeVisit;
+          if (!_lifeDateLoaded) {
+            _lifeDate.text = d.proofOfLifeDate ?? '';
+            _lifeDateLoaded = true;
+          }
           Widget fact(String label, String? value) => Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
@@ -312,7 +345,7 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
               InfoNotice(
                 icon: Icons.visibility_outlined,
                 title: context.tr('This view was recorded in the audit log'),
-                message: context.tr('Representative details are restricted to Records Officers and Administrators.'),
+                message: context.tr('Representative details are restricted to Administrative Staff and the OSCA Head.'),
                 background: PsbcColors.dangerBg,
                 foreground: PsbcColors.danger,
               ),
@@ -331,26 +364,15 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
               const Divider(height: 28),
               Text(context.tr('Supporting documents'), style: t.titleSmall),
               const SizedBox(height: 8),
-              for (final (key, label) in [
-                ('LETTER', 'Authorization letter / barangay certificate'),
-                ('ID', 'Valid government ID of representative'),
-                ('MED', 'Medical certificate'),
-              ]) ...[
-                Text(context.tr(label), style: t.bodySmall),
-                const SizedBox(height: 4),
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: 'MISSING', label: Text(context.tr('Missing'))),
-                    ButtonSegment(value: 'SUBMITTED', label: Text(context.tr('Submitted'))),
-                    ButtonSegment(value: 'VERIFIED', label: Text(context.tr('Verified'))),
-                    if (key == 'MED') ButtonSegment(value: 'NOT_REQUIRED', label: Text(context.tr('Not required'))),
-                  ],
-                  selected: {_docs![key]!},
-                  onSelectionChanged: (s) => setState(() => _docs![key] = s.first),
-                ),
-                const SizedBox(height: 10),
-              ],
+              for (final doc in proxyDocuments)
+                DocPicker(doc: doc, value: _docs![doc.key], onChanged: (v) => setState(() => _docs![doc.key] = v)),
+              FormText(
+                label: context.tr('Latest proof of life date'),
+                controller: _lifeDate,
+                hint: 'YYYY-MM-DD',
+                error: _errors['proof_of_life_date'],
+              ),
+              const SizedBox(height: 4),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _homeVisit,
@@ -379,8 +401,10 @@ class _RegisterProxy extends ConsumerStatefulWidget {
 class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   final _search = TextEditingController();
   final _name = TextEditingController();
-  final _idType = TextEditingController();
+  String? _idType;
   final _idNumber = TextEditingController();
+  final _lifeDate = TextEditingController();
+  ({int active, int max})? _capacity;
   final _validUntil = TextEditingController();
   final _remarks = TextEditingController();
   Json? _beneficiary;
@@ -388,8 +412,31 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   Timer? _debounce;
   String? _relationship;
   String? _condition = 'BEDRIDDEN';
-  bool _homeVisit = false;
-  final Map<String, String> _docs = {'doc_letter': 'MISSING', 'doc_id': 'MISSING', 'doc_med': 'MISSING'};
+  // Bedridden and severely ill beneficiaries need a home visit by default.
+  bool _homeVisit = true;
+  final Map<String, String?> _docs = {for (final d in proxyDocuments) d.key: 'MISSING'};
+
+  bool get _full => _capacity != null && _capacity!.active >= _capacity!.max;
+
+  void _setCondition(String? value) => setState(() {
+    _condition = value;
+    // Switch the home visit on for bedridden / severely ill; staff can still turn it off.
+    if (value == 'BEDRIDDEN' || value == 'SEVERELY_ILL') _homeVisit = true;
+  });
+
+  Future<void> _pick(Json hit) async {
+    setState(() {
+      _beneficiary = hit;
+      _capacity = null;
+    });
+    try {
+      final capacity = await ref.read(apiProvider).proxyCapacity('${hit['beneficiary_id']}');
+      if (mounted && _beneficiary == hit) setState(() => _capacity = capacity);
+    } catch (_) {
+      // The server still enforces the limit when saving.
+    }
+  }
+
   Map<String, String> _errors = {};
   String? _error;
 
@@ -411,16 +458,35 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   }
 
   Future<void> _save() async {
+    // Without the authorization letter and the representative's ID the proxy is
+    // saved as Incomplete and cannot claim until the documents are verified.
+    final missing = [
+      if (_docs['doc_letter'] == 'MISSING') context.tr('authorization letter'),
+      if (_docs['doc_id'] == 'MISSING') context.tr('valid government ID'),
+    ];
+    if (missing.isNotEmpty &&
+        !await confirm(
+          context,
+          title: context.tr('Save as incomplete?'),
+          message: context.tr(
+            'The {docs} is still marked Missing. The representative will be saved as Incomplete and cannot claim at the payout counter until every document is verified.',
+            {'docs': missing.join(' and ')},
+          ),
+          confirmLabel: context.tr('Save as incomplete'),
+        )) {
+      return;
+    }
     try {
       final result = await ref.read(apiProvider).registerProxy({
         'beneficiary_id': _beneficiary?['beneficiary_id'] ?? '',
         'rep_name': _name.text,
         'relationship': _relationship ?? '',
-        'id_type': _idType.text,
+        'id_type': _idType ?? '',
         'id_number': _idNumber.text,
         'beneficiary_condition': _condition ?? '',
         'home_visit': _homeVisit,
         ..._docs,
+        'proof_of_life_date': _lifeDate.text.trim(),
         'valid_until': _validUntil.text.trim(),
         'remarks': _remarks.text,
       });
@@ -454,7 +520,7 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
       width: 640,
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('CANCEL'))),
-        BusyButton(label: context.tr('Register proxy'), icon: Icons.check, onPressed: _save),
+        BusyButton(label: context.tr('Register proxy'), icon: Icons.check, onPressed: _full ? null : _save),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -474,16 +540,16 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                 leading: const Icon(Icons.person_outline),
                 title: Text('${h['display_name']}'),
                 subtitle: Text([h['osca_id'], h['barangay_name']].whereType<Object>().join(' · ')),
-                onTap: () => setState(() => _beneficiary = h),
+                onTap: () => _pick(h),
               ),
           ] else
             PsbcCard(
-              color: PsbcColors.mint,
+              color: PsbcSoft.selected,
               borderColor: null,
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  const Icon(Icons.person, color: PsbcColors.primary),
+                  const Icon(Icons.person, color: PsbcSoft.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -491,10 +557,38 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                       style: t.titleSmall,
                     ),
                   ),
-                  TextButton(onPressed: () => setState(() => _beneficiary = null), child: Text(context.tr('CHANGE'))),
+                  if (_capacity != null) ...[
+                    Pill(
+                      context.tr('{n} of {max} proxies registered', {
+                        'n': '${_capacity!.active}',
+                        'max': '${_capacity!.max}',
+                      }),
+                      background: _full ? PsbcColors.dangerBg : PsbcColors.successBg,
+                      foreground: _full ? PsbcColors.danger : PsbcColors.success,
+                      icon: Icons.groups_2_outlined,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _beneficiary = null;
+                      _capacity = null;
+                    }),
+                    child: Text(context.tr('CHANGE')),
+                  ),
                 ],
               ),
             ),
+          if (_full) ...[
+            const SizedBox(height: 10),
+            InfoNotice(
+              icon: Icons.block_rounded,
+              title: context.tr('This beneficiary already has the maximum number of representatives'),
+              message: context.tr('Revoke one of the current representatives before registering another.'),
+              background: PsbcColors.dangerBg,
+              foreground: PsbcColors.danger,
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -507,10 +601,11 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                   error: _errors['beneficiary_condition'],
                   items: [
                     ('BEDRIDDEN', context.tr('Bedridden')),
+                    ('SEVERELY_ILL', context.tr('Severely ill')),
                     ('MOBILITY_IMPAIRED', context.tr('Mobility impaired')),
                     ('OTHER', context.tr('Other condition')),
                   ],
-                  onChanged: (v) => setState(() => _condition = v),
+                  onChanged: _setCondition,
                 ),
               ),
               const SizedBox(width: 12),
@@ -558,6 +653,7 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                       'IN_LAW',
                       'OTHER_RELATIVE',
                       'CAREGIVER',
+                      'NEIGHBOR',
                       'OTHER',
                     ])
                       (r, relationshipLabel(context, r)),
@@ -572,12 +668,13 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: FormText(
+                child: FormSelect<String>(
                   label: context.tr('Valid ID type'),
-                  controller: _idType,
+                  value: _idType,
                   required: true,
-                  hint: 'PhilSys, UMID, Driver\'s License',
                   error: _errors['id_type'],
+                  items: [for (final type in proxyIdTypes) (type, type)],
+                  onChanged: (v) => setState(() => _idType = v),
                 ),
               ),
               const SizedBox(width: 12),
@@ -596,26 +693,15 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
           const SizedBox(height: 14),
           Text(context.tr('Supporting documents received'), style: t.titleSmall),
           const SizedBox(height: 8),
-          for (final (key, label) in [
-            ('doc_letter', 'Authorization letter / barangay certificate'),
-            ('doc_id', 'Valid government ID of representative'),
-            ('doc_med', 'Medical certificate'),
-          ]) ...[
-            Text(context.tr(label), style: t.bodySmall),
-            const SizedBox(height: 4),
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 'MISSING', label: Text(context.tr('Missing'))),
-                ButtonSegment(value: 'SUBMITTED', label: Text(context.tr('Submitted'))),
-                ButtonSegment(value: 'VERIFIED', label: Text(context.tr('Verified'))),
-                if (key == 'doc_med') ButtonSegment(value: 'NOT_REQUIRED', label: Text(context.tr('Not required'))),
-              ],
-              selected: {_docs[key]!},
-              onSelectionChanged: (s) => setState(() => _docs[key] = s.first),
-            ),
-            const SizedBox(height: 10),
-          ],
+          for (final doc in proxyDocuments)
+            DocPicker(doc: doc, value: _docs[doc.key], onChanged: (v) => setState(() => _docs[doc.key] = v)),
+          FormText(
+            label: context.tr('Latest proof of life date (optional)'),
+            controller: _lifeDate,
+            hint: 'YYYY-MM-DD',
+            error: _errors['proof_of_life_date'],
+          ),
+          const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -650,7 +736,88 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _lifeDate.dispose();
     _search.removeListener(_onSearch);
     super.dispose();
+  }
+}
+
+/// Accepted valid government IDs of a representative (same list as the server).
+const proxyIdTypes = [
+  'PhilSys National ID',
+  'UMID',
+  "Driver's License",
+  'Passport',
+  "Voter's ID",
+  'Postal ID',
+  'PRC ID',
+  'SSS ID',
+  'GSIS ID',
+  'Senior Citizen ID',
+];
+
+/// One supporting document of an authorized representative.
+typedef ProxyDocument = ({String key, String label, String? hint, bool optional});
+
+/// The supporting-documents checklist, in the order staff check them.
+const List<ProxyDocument> proxyDocuments = [
+  (key: 'doc_letter', label: 'Authorization letter / barangay certificate', hint: null, optional: false),
+  (key: 'doc_id', label: 'Valid government ID of representative', hint: null, optional: false),
+  (
+    key: 'doc_osca_id',
+    label: "Beneficiary's OSCA ID (photocopy with signature or thumbmark)",
+    hint: null,
+    optional: false,
+  ),
+  (
+    key: 'doc_relationship',
+    label: 'Proof of relationship',
+    hint: 'Birth or marriage certificate, or a barangay caretaker certificate',
+    optional: true,
+  ),
+  (key: 'doc_med', label: 'Medical certificate', hint: null, optional: true),
+  (
+    key: 'doc_life',
+    label: 'Proof of life',
+    hint: 'Photo with the current date, or a barangay certificate of existence. Refresh every payout.',
+    optional: false,
+  ),
+];
+
+/// Missing / Submitted / Verified (/ Not required) picker for one document.
+/// A null [value] means an older registration never recorded this document.
+class DocPicker extends StatelessWidget {
+  const DocPicker({super.key, required this.doc, required this.value, required this.onChanged});
+  final ProxyDocument doc;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.tr(doc.label) + (value == null ? ' · ${context.tr('not recorded')}' : ''), style: t.bodySmall),
+          if (doc.hint != null)
+            Text(context.tr(doc.hint!), style: t.bodySmall!.copyWith(fontSize: 11.5, color: PsbcColors.textSubtle)),
+          const SizedBox(height: 4),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            emptySelectionAllowed: value == null,
+            segments: [
+              ButtonSegment(value: 'MISSING', label: Text(context.tr('Missing'))),
+              ButtonSegment(value: 'SUBMITTED', label: Text(context.tr('Submitted'))),
+              ButtonSegment(value: 'VERIFIED', label: Text(context.tr('Verified'))),
+              if (doc.optional) ButtonSegment(value: 'NOT_REQUIRED', label: Text(context.tr('Not required'))),
+            ],
+            selected: {?value},
+            onSelectionChanged: (s) => onChanged(s.isEmpty ? value : s.first),
+          ),
+        ],
+      ),
+    );
   }
 }

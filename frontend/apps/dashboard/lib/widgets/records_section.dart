@@ -215,7 +215,6 @@ class _RecordsSectionState extends ConsumerState<RecordsSection> {
                   PsbcColumn(context.tr('Last claim'), flex: 3),
                   PsbcColumn(context.tr('Actions'), flex: 4, align: TextAlign.right),
                 ],
-                rowColors: [for (final r in rows) r.reviewFlag != null ? PsbcColors.attentionBg : null],
                 onRowTap: (i) => showRecordDetail(context, rows[i].id),
                 rows: [
                   for (final r in rows)
@@ -224,7 +223,8 @@ class _RecordsSectionState extends ConsumerState<RecordsSection> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(r.displayName, style: t.titleSmall, overflow: TextOverflow.ellipsis),
-                          Text(r.oscaId ?? '—', style: PsbcTextStyles.id(context, size: 11.5)),
+                          const SizedBox(height: 2),
+                          Text(r.oscaId ?? '—', style: PsbcTextStyles.id(context, size: 12.5)),
                         ],
                       ),
                       Text(r.barangayName ?? '—', style: t.bodyMedium),
@@ -280,11 +280,14 @@ class _Tab extends StatelessWidget {
     button: true,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(PsbcRadii.control),
+      borderRadius: BorderRadius.circular(12),
+      // Selected: soft green pill with a dark underline shadow (design screenshots).
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: selected ? PsbcColors.primary : Colors.transparent, width: 2)),
+          color: selected ? PsbcSoft.selected : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: selected ? const [BoxShadow(color: PsbcSoft.primary, offset: Offset(0, 2.5))] : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -292,18 +295,20 @@ class _Tab extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? PsbcColors.primaryInk : PsbcColors.textMuted,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? PsbcSoft.primary : const Color(0xFF4A534E),
               ),
             ),
             if (count != null) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                constraints: const BoxConstraints(minWidth: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? PsbcColors.mint : PsbcColors.neutralBg,
-                  borderRadius: BorderRadius.circular(4),
+                  color: selected ? PsbcSoft.canvas : PsbcSoft.tableHead,
+                  borderRadius: BorderRadius.circular(PsbcRadii.pill),
                 ),
                 child: Text(
                   Fmt.count(count),
@@ -341,7 +346,7 @@ class _Actions extends ConsumerWidget {
     final closed = row.status == 'ARCHIVED' || row.status == 'DECEASED';
     final editButton = IconButton(
       tooltip: context.tr('Edit record'),
-      icon: const Icon(Icons.edit_outlined, size: 18, color: PsbcColors.primary),
+      icon: const Icon(Icons.edit_rounded, size: 19, color: PsbcSoft.primary),
       onPressed: () => _edit(context, ref),
     );
     if (row.reviewFlag != null && !closed) {
@@ -350,9 +355,12 @@ class _Actions extends ConsumerWidget {
         children: [
           editButton,
           TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: PsbcColors.warning),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF8A5A0B),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
             onPressed: () => context.go('/review'),
-            icon: const Icon(Icons.hourglass_top_rounded, size: 16),
+            icon: const Icon(Icons.hourglass_bottom_rounded, size: 18),
             label: Text(context.tr('In review')),
           ),
         ],
@@ -364,12 +372,12 @@ class _Actions extends ConsumerWidget {
         children: [
           IconButton(
             tooltip: context.tr('View record'),
-            icon: const Icon(Icons.visibility_outlined, size: 18, color: PsbcColors.textMuted),
+            icon: const Icon(Icons.visibility_outlined, size: 19, color: PsbcColors.textMuted),
             onPressed: () => showRecordDetail(context, row.id),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(context.tr('View only'), style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            context.tr('View only'),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w500, color: const Color(0xFF4A534E)),
           ),
         ],
       );
@@ -378,7 +386,12 @@ class _Actions extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         editButton,
-        OutlinedButton(onPressed: () => showStatusDialog(context, row), child: Text(context.tr('Update status'))),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 16)),
+          onPressed: () => showStatusDialog(context, row),
+          child: Text(context.tr('Update status')),
+        ),
       ],
     );
   }

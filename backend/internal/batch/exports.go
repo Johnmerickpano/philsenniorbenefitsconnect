@@ -353,16 +353,26 @@ func (h *Handler) exportProxies(ctx context.Context, book *excelize.File) (strin
 		return "", err
 	}
 	sheet := newSheet(book, "Proxy Registry", []string{"Beneficiary", "OSCA ID", "Barangay", "Condition", "Home Visit",
-		"Representative", "Relationship", "ID (last 4)", "Letter", "ID", "Medical", "Verification"}, true)
+		"Representative", "Relationship", "ID (last 4)", "Letter", "ID", "Medical", "OSCA ID copy", "Proof of relationship",
+		"Proof of life", "Verification"}, true)
 	for _, e := range entries {
 		homeVisit := ""
 		if e.HomeVisit {
 			homeVisit = "YES"
 		}
 		sheet.add(e.BeneficiaryName, strOr(e.OSCAID, ""), strOr(e.BarangayName, ""), strOr(e.BeneficiaryCondition, ""),
-			homeVisit, e.RepName, strOr(e.Relationship, ""), e.IDMasked, e.DocLetter, e.DocID, e.DocMed, e.VerificationStatus)
+			homeVisit, e.RepName, strOr(e.Relationship, ""), e.IDMasked, e.DocLetter, e.DocID, e.DocMed,
+			notRecorded(e.DocOSCAID), notRecorded(e.DocRelationship), notRecorded(e.DocLife), e.VerificationStatus)
 	}
 	_, _ = book.NewSheet("Notice")
 	_ = book.SetCellValue("Notice", "A1", "RESTRICTED: contains representative details. Handle under the Data Privacy Act of 2012. This export was audit-logged.")
 	return fmt.Sprintf("%d representatives", len(entries)), nil
+}
+
+// notRecorded labels a document check that older registrations never recorded.
+func notRecorded(status string) string {
+	if status == "" {
+		return "NOT RECORDED"
+	}
+	return status
 }

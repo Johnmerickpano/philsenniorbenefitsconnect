@@ -14,14 +14,18 @@ import 'package:psbc_api/psbc_api.dart';
 
 /// API base URL, set at build time:
 ///   flutter run -d chrome --dart-define-from-file=config/dev.json
+/// "same-origin" means the API is served from the dashboard's own address (the
+/// hosted dashboard forwards /api to the backend), so login cookies stay first-party.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080');
+
+String get _resolvedApiBaseUrl => apiBaseUrl == 'same-origin' ? Uri.base.origin : apiBaseUrl;
 
 // ---------------------------------------------------------------- core
 
 /// The API client. Browser requests carry the CSRF header; an expired session
 /// signs the user out (handled by [AuthNotifier.expire]).
 final apiProvider = Provider<PsbcApi>((ref) {
-  final api = PsbcApi(ApiClient(baseUrl: apiBaseUrl));
+  final api = PsbcApi(ApiClient(baseUrl: _resolvedApiBaseUrl));
   api.client.defaultHeaders = const {'X-PSBC-Client': 'dashboard'};
   api.client.onSessionExpired = () => ref.read(authProvider.notifier).expire();
   return api;

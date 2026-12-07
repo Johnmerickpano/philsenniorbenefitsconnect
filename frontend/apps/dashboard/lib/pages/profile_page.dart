@@ -9,7 +9,7 @@ import '../ui.dart';
 import '../widgets/security_report_dialog.dart';
 
 /// The signed-in staff member's own account details. Passwords: administrators
-/// change their own in Staff Access (Manage on their row); Records Officers ask
+/// change their own in Staff Access (Manage on their row); Administrative Staff ask
 /// an administrator to reset theirs.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -22,10 +22,10 @@ class ProfilePage extends ConsumerWidget {
     final password = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Only administrators change their own password; Records Officers ask an
+        // Only administrators change their own password; Administrative Staff ask an
         // administrator to reset it (the API enforces the same rule).
         if (profile.isAdmin) const _PasswordInStaffAccessCard() else const _PasswordByAdminCard(),
-        // Records Officers only: administrators receive the reports.
+        // Administrative Staff only: administrators receive the reports.
         if (!profile.isAdmin) ...[
           const SizedBox(height: 12),
           Align(
@@ -86,8 +86,8 @@ class _AccountDetails extends StatelessWidget {
         title: context.tr('My profile'),
         subtitle: context.tr(
           profile.isAdmin
-              ? 'Your OSCA administrator account.'
-              : 'Your OSCA staff account. Ask an administrator if your role needs to change.',
+              ? 'Your OSCA Head account.'
+              : 'Your OSCA staff account. Ask the OSCA Head if your role needs to change.',
         ),
       ),
       child: Column(
@@ -97,7 +97,7 @@ class _AccountDetails extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: PsbcColors.mint,
+                backgroundColor: PsbcSoft.selected,
                 child: Text(
                   profile.initials,
                   style: const TextStyle(fontWeight: FontWeight.w700, color: PsbcColors.primaryInk, fontSize: 18),
@@ -112,7 +112,7 @@ class _AccountDetails extends StatelessWidget {
                     const SizedBox(height: 4),
                     Pill(
                       context.tr(profile.roleLabel),
-                      background: profile.isAdmin ? PsbcColors.mint : PsbcColors.neutralBg,
+                      background: profile.isAdmin ? PsbcSoft.selected : PsbcColors.neutralBg,
                       foreground: profile.isAdmin ? PsbcColors.primaryInk : PsbcColors.neutralInk,
                       icon: profile.isAdmin ? Icons.admin_panel_settings_outlined : Icons.badge_outlined,
                     ),
@@ -139,7 +139,7 @@ class _AccountDetails extends StatelessWidget {
   }
 }
 
-/// Shown to Records Officers instead of the password form.
+/// Shown to Administrative Staff instead of the password form.
 class _PasswordByAdminCard extends StatelessWidget {
   const _PasswordByAdminCard();
 
@@ -151,9 +151,9 @@ class _PasswordByAdminCard extends StatelessWidget {
       children: [
         InfoNotice(
           icon: Icons.admin_panel_settings_outlined,
-          title: context.tr('Only an administrator can change your password'),
+          title: context.tr('Only the OSCA Head can change your password'),
           message: context.tr(
-            'Ask an administrator to reset it in Staff Access. You will then choose your own new password the next time you sign in.',
+            'Ask the OSCA Head to reset it in Staff Access. You will then choose your own new password the next time you sign in.',
           ),
           background: PsbcColors.info,
           foreground: PsbcColors.infoInk,

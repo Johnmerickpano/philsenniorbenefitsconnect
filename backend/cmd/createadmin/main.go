@@ -67,10 +67,10 @@ func main() {
 
 	admins, err := repository.CountActiveAdmins(ctx)
 	if err != nil {
-		log.Fatalf("check existing administrators: %v", err)
+		log.Fatalf("check existing OSCA Head accounts: %v", err)
 	}
 	if admins > 0 {
-		log.Fatal("an active administrator already exists; create more accounts from Staff Access in the dashboard")
+		log.Fatal("an active OSCA Head account already exists; create more accounts from Staff Access in the dashboard")
 	}
 
 	hash, err := auth.HashPassword(password)
@@ -86,7 +86,7 @@ func main() {
 		if errors.Is(err, auth.ErrStaffIDTaken) || errors.Is(err, auth.ErrEmailTaken) {
 			log.Fatalf("%v; no account was changed", err)
 		}
-		log.Fatalf("create administrator: %v", err)
+		log.Fatalf("create OSCA Head account: %v", err)
 	}
 
 	auditLog.MustRecord(ctx, audit.Event{
@@ -95,7 +95,7 @@ func main() {
 		After:    map[string]any{"staff_id": *user.StaffID, "role": user.UserRole, "source": "createadmin"},
 	})
 
-	fmt.Printf("Administrator created.\n  Staff ID: %s\n  Name:     %s\n", *user.StaffID, user.FullName)
+	fmt.Printf("OSCA Head account created.\n  Staff ID: %s\n  Name:     %s\n", *user.StaffID, user.FullName)
 	fmt.Println("Sign in at the dashboard; you will be asked to choose a new password.")
 	fmt.Println("You can now remove PSBC_ADMIN_PASSWORD from .env.")
 }

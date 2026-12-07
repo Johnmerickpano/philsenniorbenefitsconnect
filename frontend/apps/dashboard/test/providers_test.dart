@@ -13,7 +13,7 @@ const _profile = {
   'first_name': 'Test',
   'staff_id': 'OSCA-0001',
   'role': 'OSCA_STAFF',
-  'role_label': 'Records Officer',
+  'role_label': 'Administrative Staff',
   'is_admin': false,
   'must_change_password': false,
 };
@@ -40,7 +40,7 @@ void main() {
         ? http.Response(jsonEncode(_profile), 200)
         : http.Response('', 204));
     expect((await c.read(authProvider.future)).profile?.staffId, 'OSCA-0001');
-    expect(c.read(profileProvider)?.roleLabel, 'Records Officer');
+    expect(c.read(profileProvider)?.roleLabel, 'Administrative Staff');
 
     c.read(authProvider.notifier).expire();
     expect(c.read(authProvider).value?.signedIn, isFalse);

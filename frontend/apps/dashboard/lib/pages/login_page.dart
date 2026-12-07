@@ -6,160 +6,17 @@ import 'package:psbc_ui/psbc_ui.dart';
 import '../providers.dart';
 import '../ui.dart';
 
-/// Sign-in layout shared by the login and change-password pages:
-/// institutional panel (left) and the form (right). On narrow screens the
-/// panel collapses to a header bar above the form.
+/// Sign-in layout shared by the login and change-password pages: the shield
+/// mark and system name above one centred card (design screenshots).
 class AuthFrame extends StatelessWidget {
   const AuthFrame({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: LayoutBuilder(
-      builder: (context, c) {
-        // One calm entrance when the page opens: the form fades and rises into place.
-        final form = _FormSide(
-          child: FadeSlideIn(duration: const Duration(milliseconds: 450), offset: 14, child: child),
-        );
-        if (c.maxWidth >= 960) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(width: (c.maxWidth * 0.42).clamp(400, 560), child: const _InstitutionPanel()),
-              Expanded(child: form),
-            ],
-          );
-        }
-        return Column(
-          children: [
-            const _InstitutionBar(),
-            Expanded(child: form),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-const _panelColor = PsbcColors.panel; // dark panel #183A36
-const _onPanel = Colors.white;
-final _onPanelMuted = Colors.white.withValues(alpha: 0.72);
-
-Widget _logo({double size = 52}) => PsbcWordmark(logoSize: size, light: true);
-
-/// Left panel: identity, what the system is for, registry totals, office.
-class _InstitutionPanel extends ConsumerWidget {
-  const _InstitutionPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(loginStatsProvider).value;
-    return Container(
-      color: _panelColor,
-      padding: const EdgeInsets.fromLTRB(48, 40, 48, 36),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _logo(),
-          const Spacer(),
-          Text(
-            'City of Oroquieta · Misamis Occidental',
-            style: const TextStyle(color: PsbcColors.brandMint, fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 12),
-          // Mint accent bar (logo colour) above the title.
-          Container(
-            width: 44,
-            height: 3,
-            decoration: BoxDecoration(color: PsbcColors.brandMint, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Senior Citizen Beneficiary Management System',
-            style: TextStyle(color: _onPanel, fontSize: 28, fontWeight: FontWeight.w600, height: 1.25),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Beneficiary records, quarterly pension payouts and reports of the Office for Senior Citizens '
-            'Affairs. Restricted to authorized OSCA personnel.',
-            style: TextStyle(color: _onPanelMuted, fontSize: 15, height: 1.55),
-          ),
-          // Registry totals from the API (hidden when unavailable or disabled).
-          if (stats != null) ...[
-            const SizedBox(height: 32),
-            Container(
-              padding: const EdgeInsets.only(top: 16),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: PsbcColors.brandMint.withValues(alpha: 0.35))),
-              ),
-              child: Row(
-                children: [
-                  _Figure(value: stats['beneficiary_records'] ?? 0, label: 'Beneficiary records'),
-                  _Figure(value: stats['active_pensioners'] ?? 0, label: 'Active pensioners'),
-                  _Figure(value: stats['awaiting_review'] ?? 0, label: 'Awaiting review'),
-                ],
-              ),
-            ),
-          ],
-          const Spacer(),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.policy_outlined, size: 16, color: PsbcColors.brandMint),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Use of this system is monitored. Sign-ins, record changes, imports and exports are recorded '
-                  'under your staff ID.',
-                  style: TextStyle(color: _onPanelMuted, fontSize: 12.5, height: 1.5),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Figure extends StatelessWidget {
-  const _Figure({required this.value, required this.label});
-  final int value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          Fmt.count(value),
-          style: const TextStyle(
-            color: PsbcColors.brandMint,
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(label, style: TextStyle(color: _onPanelMuted, fontSize: 12)),
-      ],
-    ),
-  );
-}
-
-/// Narrow screens: slim header bar instead of the panel.
-class _InstitutionBar extends StatelessWidget {
-  const _InstitutionBar();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    color: _panelColor,
-    padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-    child: SafeArea(
-      bottom: false,
-      child: Align(alignment: Alignment.centerLeft, child: _logo(size: 40)),
+    // One calm entrance when the page opens: the form fades and rises into place.
+    body: _FormSide(
+      child: FadeSlideIn(duration: const Duration(milliseconds: 450), offset: 14, child: child),
     ),
   );
 }
@@ -173,39 +30,46 @@ class _FormSide extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Container(
-      color: PsbcColors.cream,
+      color: PsbcSoft.canvas,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 40),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: 500),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PsbcCard(padding: const EdgeInsets.fromLTRB(28, 28, 28, 24), child: child),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(context.tr('Need access?'), style: t.bodySmall),
-                    TextButton(
-                      onPressed: () => _showHelp(
-                        context,
-                        title: context.tr('Need access?'),
-                        message: context.tr(
-                          'Staff accounts are created by the OSCA administrator. Ask the Records Officer or administrator at the OSCA office to set up your account.',
-                        ),
-                      ),
-                      child: Text(context.tr('Contact the Records Officer')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                // The PhilSenior logo: hand-and-family mark with the wordmark.
+                const Center(child: PsbcWordmark(logoSize: 64)),
+                const SizedBox(height: 22),
                 Text(
-                  'Office for Senior Citizens Affairs · City of Oroquieta, Misamis Occidental',
+                  'OSCA · CITY OF OROQUIETA',
                   textAlign: TextAlign.center,
-                  style: t.labelSmall!.copyWith(color: PsbcColors.textSubtle),
+                  style: t.labelMedium!.copyWith(
+                    color: PsbcSoft.primary,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  context.tr('Office for Senior Citizens Affairs'),
+                  textAlign: TextAlign.center,
+                  style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted),
+                ),
+                const SizedBox(height: 26),
+                PsbcCard(padding: const EdgeInsets.fromLTRB(36, 38, 36, 28), radius: 22, child: child),
+                const SizedBox(height: 26),
+                Text(
+                  'City Government of Oroquieta · Province of Misamis Occidental',
+                  textAlign: TextAlign.center,
+                  style: t.bodyMedium!.copyWith(fontSize: 15, color: PsbcColors.textMuted),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  context.tr('Authorized OSCA Personnel Only'),
+                  textAlign: TextAlign.center,
+                  style: t.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: PsbcColors.textMuted),
                 ),
               ],
             ),
@@ -235,14 +99,14 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 28,
+    height: 36,
     child: Row(
       children: [
         Expanded(
           child: Text(
             text,
             style: Theme.of(context).textTheme.labelMedium!
-                .copyWith(fontWeight: FontWeight.w600, color: PsbcColors.heading),
+                .copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: PsbcColors.heading),
           ),
         ),
         ?trailing,
@@ -262,26 +126,21 @@ class AuthHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    // Design: card title and one line of explanation. The access label is read
+    // out to screen readers only.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Icon(Icons.lock_outline, size: 15, color: PsbcColors.primary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: t.labelMedium!.copyWith(fontWeight: FontWeight.w600, color: PsbcColors.primary),
-              ),
-            ),
-          ],
+        Semantics(
+          header: true,
+          label: '$label. $title',
+          child: ExcludeSemantics(
+            child: Text(title, style: t.headlineSmall!.copyWith(fontSize: 23, fontWeight: FontWeight.w600)),
+          ),
         ),
-        const SizedBox(height: 12),
-        Semantics(header: true, child: Text(title, style: t.headlineMedium)),
-        const SizedBox(height: 4),
-        Text(subtitle, style: t.bodySmall),
-        const SizedBox(height: 22),
+        const SizedBox(height: 10),
+        Text(subtitle, style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted, height: 1.55)),
+        const SizedBox(height: 26),
       ],
     );
   }
@@ -293,21 +152,46 @@ class SecureSessionNotice extends StatelessWidget {
   const SecureSessionNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Padding(
-        padding: EdgeInsets.only(top: 1),
-        child: Icon(Icons.verified_user_outlined, size: 16, color: PsbcColors.textMuted),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(
-          context.tr('Secure staff session. Every sign-in, import and export is recorded under your staff ID.'),
-          style: Theme.of(context).textTheme.labelSmall!.copyWith(height: 1.45),
+      const Divider(color: PsbcSoft.line),
+      const SizedBox(height: 16),
+      Tooltip(
+        message: context.tr('Every sign-in, import and export is recorded under your staff ID.'),
+        child: Row(
+          children: [
+            const Icon(Icons.verified_user_outlined, size: 19, color: PsbcSoft.primary),
+            const SizedBox(width: 10),
+            Text(
+              context.tr('Audit-logged session'),
+              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, color: PsbcColors.textMuted),
+            ),
+          ],
         ),
       ),
     ],
+  );
+}
+
+const _fieldText = TextStyle(fontSize: 16, color: PsbcColors.heading);
+
+/// Field decoration for a [SoftInset] well: no fill or resting border, a green
+/// outline only while focused.
+InputDecoration _insetDecoration({String? hintText, Widget? suffixIcon}) {
+  final focus = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: const BorderSide(color: PsbcSoft.primary, width: 1.6),
+  );
+  return InputDecoration(
+    hintText: hintText,
+    suffixIcon: suffixIcon,
+    filled: false,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+    hintStyle: const TextStyle(fontSize: 16, color: PsbcColors.textSubtle),
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: focus,
   );
 }
 
@@ -387,57 +271,61 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           children: [
             AuthHeading(
               label: context.tr('Authorized OSCA personnel'),
-              title: context.tr('Staff sign in'),
-              subtitle: context.tr('Use your staff ID or registered email and your password.'),
-            ),
-            _Label(context.tr('Staff ID / Email')),
-            TextField(
-              controller: _identifier,
-              autofocus: true,
-              autofillHints: const [AutofillHints.username],
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _passwordFocus.requestFocus(),
-              decoration: InputDecoration(
-                hintText: context.tr('e.g. OSCA-0142 or email'),
-                prefixIcon: const Icon(Icons.badge_outlined, size: 18),
+              title: context.tr('Sign In'),
+              subtitle: context.tr(
+                'For the OSCA Head and Administrative Staff. Enter your staff ID or email and your password.',
               ),
             ),
-            const SizedBox(height: 16),
+            _Label(context.tr('Staff ID or Official Email')),
+            SoftInset(
+              child: TextField(
+                controller: _identifier,
+                style: _fieldText,
+                autofocus: true,
+                autofillHints: const [AutofillHints.username],
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _passwordFocus.requestFocus(),
+                decoration: _insetDecoration(hintText: context.tr('Staff ID or email')),
+              ),
+            ),
+            const SizedBox(height: 18),
             _Label(
               context.tr('Password'),
               trailing: TextButton(
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 28),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: t.labelMedium!.copyWith(fontWeight: FontWeight.w600),
+                  textStyle: t.labelMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 onPressed: () => _showHelp(
                   context,
                   title: context.tr('Forgot password?'),
                   message: context.tr(
-                    'Contact your OSCA administrator. They can reset your password from Staff Access; you will choose a new one at your next sign-in.',
+                    'Contact the OSCA Head. They can reset your password from Staff Access; you will choose a new one at your next sign-in.',
                   ),
                 ),
                 child: Text(context.tr('Forgot password?')),
               ),
             ),
-            TextField(
-              controller: _password,
-              focusNode: _passwordFocus,
-              obscureText: !_show,
-              autofillHints: const [AutofillHints.password],
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                hintText: context.tr('Enter your password'),
-                prefixIcon: const Icon(Icons.lock_outline, size: 18),
-                suffixIcon: IconButton(
-                  tooltip: context.tr(_show ? 'Hide password' : 'Show password'),
-                  icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
-                  onPressed: () => setState(() => _show = !_show),
+            SoftInset(
+              child: TextField(
+                controller: _password,
+                style: _fieldText,
+                focusNode: _passwordFocus,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _submit(),
+                decoration: _insetDecoration(
+                  hintText: context.tr('Enter your password'),
+                  suffixIcon: IconButton(
+                    tooltip: context.tr(_show ? 'Hide password' : 'Show password'),
+                    icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                    onPressed: () => setState(() => _show = !_show),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             InkWell(
               borderRadius: BorderRadius.circular(PsbcRadii.control),
               onTap: _busy ? null : () => setState(() => _remember = !_remember),
@@ -450,7 +338,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       visualDensity: VisualDensity.compact,
                       onChanged: _busy ? null : (v) => setState(() => _remember = v ?? false),
                     ),
-                    Flexible(child: Text(context.tr('Keep me signed in on this office device'), style: t.bodyMedium)),
+                    Flexible(
+                      child: Text(
+                        context.tr('Keep me signed in on this OSCA workstation'),
+                        style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -467,10 +360,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             SizedBox(
-              height: 44,
+              height: 54,
               child: FilledButton(
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 7,
+                ),
                 onPressed: _busy ? null : _submit,
                 child: _busy
                     ? Row(
@@ -485,10 +382,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           Text(context.tr('Signing in…')),
                         ],
                       )
-                    : Text(context.tr('Sign in')),
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_outline_rounded, size: 21),
+                          const SizedBox(width: 10),
+                          Text(
+                            context.tr('Sign in'),
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 24),
             const SecureSessionNotice(),
           ],
         ),

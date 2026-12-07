@@ -69,16 +69,16 @@ void main() {
     expect(error, isA<ApiException>().having((e) => e.isNotFound, 'isNotFound', isTrue));
   });
 
-  testWidgets('splash shows the logo, then opens the next screen after 5 seconds', (tester) async {
+  testWidgets('splash shows the logo, then opens the next screen after 2 seconds', (tester) async {
     await tester.pumpWidget(await host(const SplashScreen(next: Scaffold(body: Text('NEXT SCREEN')))));
     expect(find.text('PHILSENIOR'), findsOneWidget);
     // Logo and name are centred horizontally.
     final screenCenter = tester.view.physicalSize.width / tester.view.devicePixelRatio / 2;
     expect(tester.getCenter(find.text('PHILSENIOR')).dx, moreOrLessEquals(screenCenter, epsilon: 1));
     expect(tester.getCenter(find.byType(PsbcLogoMark)).dx, moreOrLessEquals(screenCenter, epsilon: 1));
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 1500));
     expect(find.text('NEXT SCREEN'), findsNothing);
-    await tester.pump(const Duration(seconds: 1, milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.text('NEXT SCREEN'), findsOneWidget);
     expect(find.text('PHILSENIOR'), findsNothing);
@@ -86,7 +86,7 @@ void main() {
 
   testWidgets('tapping the splash skips the animation', (tester) async {
     await tester.pumpWidget(await host(const SplashScreen(next: Scaffold(body: Text('NEXT SCREEN')))));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byType(SplashScreen));
     await tester.pumpAndSettle();
     expect(find.text('NEXT SCREEN'), findsOneWidget);

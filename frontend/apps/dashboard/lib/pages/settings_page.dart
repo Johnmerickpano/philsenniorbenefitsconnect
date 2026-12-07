@@ -94,8 +94,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         FilterChip(
                           label: Text(statusLabel(context, status)),
                           selected: _verify!.contains(status),
-                          selectedColor: PsbcColors.mint,
-                          side: const BorderSide(color: PsbcColors.border),
                           onSelected: (on) => setState(() => on ? _verify!.add(status) : _verify!.remove(status)),
                         ),
                     ],

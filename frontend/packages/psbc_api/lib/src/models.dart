@@ -173,6 +173,11 @@ class ProxyEntry {
   String get docLetter => json['doc_letter'] as String? ?? 'MISSING';
   String get docId => json['doc_id'] as String? ?? 'MISSING';
   String get docMed => json['doc_med'] as String? ?? 'MISSING';
+
+  /// Documents added later; null on registrations that never recorded them.
+  String? get docOscaId => _s(json['doc_osca_id']);
+  String? get docRelationship => _s(json['doc_relationship']);
+  String? get docLife => _s(json['doc_life']);
   String get verification => json['verification_status'] as String? ?? '';
   // Restricted details (only from the audited details endpoint).
   String? get idType => _s(json['id_type']);
@@ -183,6 +188,9 @@ class ProxyEntry {
   DateTime? get verifiedAt => _dt(json['verified_at']);
   DateTime? get requestedAt => _dt(json['requested_at']);
   String? get remarks => _s(json['remarks']);
+
+  /// Date of the latest proof of life (YYYY-MM-DD).
+  String? get proofOfLifeDate => _s(json['proof_of_life_date']);
 }
 
 class Schedule {

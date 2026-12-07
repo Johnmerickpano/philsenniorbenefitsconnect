@@ -54,7 +54,7 @@ class _SecurityReportDialogState extends ConsumerState<SecurityReportDialog> {
       if (!mounted) return;
       Navigator.pop(context);
       notify(
-        'Report sent. An administrator will review it. If your account may be in use by someone else, change your password now.',
+        'Report sent. The OSCA Head will review it. If your account may be in use by someone else, change your password now.',
       );
     } on ApiException catch (e) {
       setState(() {
@@ -69,7 +69,7 @@ class _SecurityReportDialogState extends ConsumerState<SecurityReportDialog> {
     icon: Icons.report_gmailerrorred_outlined,
     title: context.tr('Report a security concern'),
     subtitle: context.tr(
-      'Tell the administrators about anything that could put records or accounts at risk. Your report is recorded with your staff ID.',
+      'Tell the OSCA Head about anything that could put records or accounts at risk. Your report is recorded with your staff ID.',
     ),
     width: 520,
     actions: [
@@ -108,7 +108,7 @@ class _SecurityReportDialogState extends ConsumerState<SecurityReportDialog> {
         const SizedBox(height: 14),
         InfoNotice(
           icon: Icons.info_outline,
-          title: context.tr('Urgent? Also tell an administrator in person or by phone.'),
+          title: context.tr('Urgent? Also tell the OSCA Head in person or by phone.'),
           background: PsbcColors.info,
           foreground: PsbcColors.infoInk,
         ),

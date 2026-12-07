@@ -105,7 +105,7 @@ class StaffPage extends ConsumerWidget {
                         itemBuilder: (context) => [
                           PopupMenuItem(
                             value: 'role',
-                            child: Text(context.tr(m.isAdmin ? 'Make Records Officer' : 'Make Administrator')),
+                            child: Text(context.tr(m.isAdmin ? 'Make Administrative Staff' : 'Make OSCA Head')),
                           ),
                           PopupMenuItem(value: 'reset', child: Text(context.tr('Reset password'))),
                           PopupMenuItem(
@@ -248,7 +248,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
               child: FormSelect<String>(
                 label: context.tr('Role'),
                 value: _role,
-                items: [('OSCA_STAFF', context.tr('Records Officer')), ('OSCA_ADMIN', context.tr('Administrator'))],
+                items: [('OSCA_STAFF', context.tr('Administrative Staff')), ('OSCA_ADMIN', context.tr('OSCA Head'))],
                 onChanged: (v) => setState(() => _role = v ?? _role),
               ),
             ),

@@ -59,7 +59,7 @@ class _CompactFlag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: PsbcColors.border)),
+        border: Border(top: BorderSide(color: PsbcSoft.line)),
       ),
       child: Row(
         children: [
@@ -102,16 +102,18 @@ class _FlagFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: PsbcColors.surface,
-      borderRadius: BorderRadius.circular(PsbcRadii.control),
-      border: Border.all(color: PsbcColors.border),
+      color: PsbcSoft.canvas,
+      borderRadius: BorderRadius.circular(PsbcRadii.card),
+      border: Border.all(color: Colors.white, width: 1.2),
+      boxShadow: PsbcSoft.card,
     ),
     child: Container(
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: accent, width: 3)),
       ),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [heading, ...children]),
     ),
   );
@@ -158,27 +160,34 @@ class _DuplicateCard extends ConsumerWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: PsbcColors.surface,
+        color: PsbcSoft.canvas,
         borderRadius: BorderRadius.circular(PsbcRadii.card),
-        border: Border.all(color: PsbcColors.border),
+        border: Border.all(color: Colors.white, width: 1.2),
+        boxShadow: PsbcSoft.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: PsbcColors.warningBg,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFAF0D9),
+              border: Border(bottom: BorderSide(color: PsbcSoft.line)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, size: 18, color: PsbcColors.warning),
-                const SizedBox(width: 8),
+                const Icon(Icons.warning_amber_rounded, size: 19, color: Color(0xFF8A5A0B)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Possible duplicate · ${flag.matchScore ?? '?'}% match',
-                    style: t.labelLarge!.copyWith(color: PsbcColors.warning, fontWeight: FontWeight.w700),
+                    style: t.labelLarge!.copyWith(color: const Color(0xFF8A5A0B), fontWeight: FontWeight.w600),
                   ),
                 ),
-                Text(Fmt.date(flag.raisedAt), style: t.bodySmall!.copyWith(color: PsbcColors.warning)),
+                Text(
+                  Fmt.date(flag.raisedAt),
+                  style: t.labelLarge!.copyWith(color: const Color(0xFF8A5A0B), fontWeight: FontWeight.w600),
+                ),
               ],
             ),
           ),
@@ -187,18 +196,18 @@ class _DuplicateCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _pairRecord(context, 'Record A', flag.beneficiary)),
-                const VerticalDivider(width: 1, thickness: 1, color: PsbcColors.border),
+                const VerticalDivider(width: 1, thickness: 1, color: PsbcSoft.line),
                 Expanded(child: _pairRecord(context, 'Record B', flag.related)),
               ],
             ),
           ),
           Container(
             decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: PsbcColors.border)),
+              border: Border(top: BorderSide(color: PsbcSoft.line)),
             ),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Wrap(
-              spacing: 8,
+              spacing: 12,
               runSpacing: 8,
               children: [
                 FilledButton(
@@ -209,10 +218,6 @@ class _DuplicateCard extends ConsumerWidget {
                   child: Text(context.tr('Compare & merge')),
                 ),
                 OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: PsbcColors.primary,
-                    side: const BorderSide(color: PsbcColors.primary),
-                  ),
                   onPressed: () => _notDuplicate(context, ref),
                   child: Text(context.tr('Not a duplicate')),
                 ),
@@ -229,23 +234,27 @@ class _DuplicateCard extends ConsumerWidget {
 Widget _pairRecord(BuildContext context, String label, RecordSummary? r) {
   final t = Theme.of(context).textTheme;
   return Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           context.tr(label).toUpperCase(),
-          style: t.labelSmall!.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.1, fontSize: 11),
+          style: t.labelSmall!.copyWith(fontWeight: FontWeight.w600, letterSpacing: 1.0, fontSize: 12),
         ),
-        const SizedBox(height: 6),
-        Text(r?.displayName ?? context.tr('Record unavailable'), style: t.titleMedium, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 6),
-        Text(r?.oscaId ?? '—', style: PsbcTextStyles.id(context, color: PsbcColors.warning)),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
+        Text(
+          r?.displayName ?? context.tr('Record unavailable'),
+          style: t.titleMedium!.copyWith(fontWeight: FontWeight.w500, fontSize: 16.5),
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(r?.oscaId ?? '—', style: PsbcTextStyles.id(context, color: const Color(0xFF8A5A0B))),
+        const SizedBox(height: 14),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-          decoration: BoxDecoration(color: PsbcColors.mint, borderRadius: BorderRadius.circular(PsbcRadii.control)),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          decoration: BoxDecoration(color: const Color(0xFFE6ECE9), borderRadius: BorderRadius.circular(PsbcRadii.control)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -254,7 +263,7 @@ Widget _pairRecord(BuildContext context, String label, RecordSummary? r) {
                 style: t.bodyMedium,
               ),
               const SizedBox(height: 2),
-              const Icon(Icons.check_rounded, size: 16, color: PsbcColors.success),
+              const Icon(Icons.check_rounded, size: 18, color: PsbcSoft.primary),
             ],
           ),
         ),
@@ -291,7 +300,7 @@ class _VerificationCard extends ConsumerWidget {
         ? context.tr('Deceased verification')
         : '${context.tr('Status change')} · ${statusLabel(context, flag.pendingStatus ?? '')}';
     return _FlagFrame(
-      accent: deceased ? PsbcColors.danger : PsbcColors.borderStrong,
+      accent: deceased ? PsbcColors.danger : PsbcSoft.selectedBorder,
       heading: _flagHeading(
         context,
         title,
@@ -357,8 +366,8 @@ class _EvidenceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg, icon) = switch (status) {
-      'VERIFIED' => (PsbcColors.surface, PsbcColors.success, Icons.check_rounded),
-      'SUBMITTED' => (PsbcColors.surface, PsbcColors.warning, Icons.schedule_rounded),
+      'VERIFIED' => (PsbcSoft.canvas, PsbcColors.success, Icons.check_rounded),
+      'SUBMITTED' => (PsbcSoft.canvas, PsbcColors.warning, Icons.schedule_rounded),
       _ => (PsbcColors.dangerBg, PsbcColors.danger, Icons.close_rounded),
     };
     return Container(
@@ -366,7 +375,7 @@ class _EvidenceChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: PsbcColors.border),
+        border: Border.all(color: PsbcSoft.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
