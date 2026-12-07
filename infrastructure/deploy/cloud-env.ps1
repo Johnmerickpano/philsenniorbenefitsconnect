@@ -1,9 +1,10 @@
-# Shared helper: reads ScyllaDB Cloud settings from the project .env into this
-# PowerShell session's environment (nothing is printed). Dot-source it:
+# Shared helper: reads ScyllaDB Cloud settings into this PowerShell session
+# (nothing is printed). Uses .env.cloud in the project root (never committed),
+# so the normal .env keeps the local Docker values. Dot-source it:
 #   . "$PSScriptRoot\cloud-env.ps1"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$envFile = Join-Path $root ".env"
-if (-not (Test-Path $envFile)) { throw "No .env in $root. Copy .env.example to .env and fill in the ScyllaDB Cloud values." }
+$envFile = Join-Path $root ".env.cloud"
+if (-not (Test-Path $envFile)) { throw "No .env.cloud in $root. Create it with the ScyllaDB Cloud values (see infrastructure/deploy/RAILWAY-SCYLLA-CLOUD.md)." }
 
 $cloud = @{}
 foreach ($line in Get-Content $envFile) {
@@ -11,7 +12,7 @@ foreach ($line in Get-Content $envFile) {
 }
 foreach ($k in 'SCYLLA_HOSTS', 'SCYLLA_USER', 'SCYLLA_PASS') {
   if (-not $cloud[$k] -or $cloud[$k] -in @('127.0.0.1', 'localhost')) {
-    throw "$k in .env must hold the ScyllaDB Cloud value (cluster Connect tab)."
+    throw "$k in .env.cloud must hold the ScyllaDB Cloud value (cluster Connect tab)."
   }
 }
 $cloudHost = ($cloud['SCYLLA_HOSTS'] -split ',')[0].Trim()

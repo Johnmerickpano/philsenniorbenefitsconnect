@@ -26,3 +26,4 @@ frontend/apps/*/config/*.json
 
 # Cloud server: built dashboard files
 infrastructure/deploy/dashboard/
+.env.cloud

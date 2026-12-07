@@ -23,7 +23,7 @@ No credit or debit card needed. Result:
      still requires the username and password. If the console refuses `0.0.0.0/0`,
      the backend cannot reach the database from Railway's free plan (a fixed
      outgoing IP needs a paid Railway plan).
-4. Open the cluster's **Connect** tab and copy into the project **`.env`** (never committed):
+4. Open the cluster's **Connect** tab and copy into **`.env.cloud`** in the project root (never committed; your normal `.env` stays local):
    ```
    SCYLLA_HOSTS=node-0...,node-1...,node-2...
    SCYLLA_PORT=9042
@@ -42,8 +42,7 @@ The first creates every table (run it again after future updates; finished steps
 skipped). The second asks for the OSCA Head's staff ID, name, email and a temporary
 password (nothing is saved).
 
-After this, put your `.env` back to the local values if you still want the local
-Docker setup (or keep a copy of both).
+Your normal `.env` is not touched, so the local Docker setup keeps working.
 
 ## 3. Push the project to GitHub
 Commit and push (the repository can be private). `.env` is never pushed.
@@ -56,11 +55,11 @@ Commit and push (the repository can be private). `.env` is never pushed.
 3. **Variables** (Raw Editor), with your values:
    ```
    APP_ENV=production
-   SCYLLA_HOSTS=<same as .env>
+   SCYLLA_HOSTS=<same as .env.cloud>
    SCYLLA_PORT=9042
-   SCYLLA_DC=<same as .env>
-   SCYLLA_USER=<same as .env>
-   SCYLLA_PASS=<same as .env>
+   SCYLLA_DC=<same as .env.cloud>
+   SCYLLA_USER=<same as .env.cloud>
+   SCYLLA_PASS=<same as .env.cloud>
    SCYLLA_KEYSPACE=psbc
    SCYLLA_PIN_HOST=false
    SCYLLA_CONNECT_RETRIES=10

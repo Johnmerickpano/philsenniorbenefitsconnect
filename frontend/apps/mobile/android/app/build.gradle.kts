@@ -27,6 +27,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Local test copy (talks to the development PC), installable next to the
+        // normal app:  flutter build apk --android-project-arg=localCopy=true ...
+        val localCopy = (project.findProperty("localCopy") as String?) == "true"
+        if (localCopy) applicationIdSuffix = ".local"
+        manifestPlaceholders["appLabel"] = if (localCopy) "PhilSenior Local" else "PhilSenior"
     }
 
     buildTypes {
