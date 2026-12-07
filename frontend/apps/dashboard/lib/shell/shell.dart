@@ -7,6 +7,7 @@ import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
+import '../widgets/notification_bell.dart';
 import '../widgets/record_dialogs.dart';
 import '../widgets/security_report_dialog.dart';
 
@@ -304,7 +305,6 @@ class _TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     if (profile == null) return const SizedBox(height: 64);
-    final openFlags = ref.watch(openFlagsProvider).value ?? 0;
     final t = Theme.of(context).textTheme;
     return Container(
       height: 64,
@@ -325,30 +325,8 @@ class _TopBar extends ConsumerWidget {
             child: Align(alignment: Alignment.centerLeft, child: _GlobalSearch()),
           ),
           const SizedBox(width: 12),
-          // Bell in a raised soft tile.
-          DecoratedBox(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), boxShadow: PsbcSoft.raised),
-            child: IconButton(
-              tooltip: openFlags > 0 ? 'Review queue: ${Fmt.count(openFlags)} waiting' : 'Review queue: nothing waiting',
-              onPressed: () => context.go('/review'),
-              style: IconButton.styleFrom(
-                backgroundColor: PsbcSoft.canvas,
-                fixedSize: const Size(40, 40),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Colors.white, width: 1.2),
-                ),
-              ),
-              icon: Badge(
-                isLabelVisible: openFlags > 0,
-                backgroundColor: const Color(0xFFFBF1D8),
-                textColor: const Color(0xFF8A5A0B),
-                offset: const Offset(8, -8),
-                label: Text(Fmt.count(openFlags), style: const TextStyle(fontWeight: FontWeight.w700)),
-                child: const Icon(Icons.notifications_none_rounded, size: 22, color: PsbcColors.primaryInk),
-              ),
-            ),
-          ),
+          // Bell in a raised soft tile, with the notifications dropdown.
+          const NotificationBell(),
           const SizedBox(width: 12),
           Container(width: 1, height: 36, color: PsbcSoft.line),
           const SizedBox(width: 12),

@@ -14,12 +14,14 @@ import (
 
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/audit"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/auth"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/backup"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/batch"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/beneficiary"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/config"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/dashboard"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database/schema"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/notifications"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/payout"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/proxy"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/public"
@@ -27,6 +29,7 @@ import (
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/review"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/security"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/settings"
+	"github.com/gocql/gocql"
 )
 
 func main() {
@@ -84,6 +87,57 @@ func main() {
 	securityHandler := security.NewHandler(auditLog)
 	publicHandler := public.NewHandler(session, beneficiaryRepository, payoutRepository, auditLog,
 		cfg.JWTAccessSecret, cfg.LookupMaxPerOSCAID)
+	backupHandler := backup.NewHandler(session, cfg.ScyllaKeyspace, auditLog)
+	dashboardHandler.LastBackup = func(ctx context.Context) (any, error) { return backupHandler.LastBackup(ctx) }
+	notificationHandler := notifications.NewHandler(notifications.Sources{
+		OpenFlags: func(ctx context.Context) ([]notifications.ReviewFlag, error) {
+			flags, err := reviewRepository.ListOpen(ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			out := make([]notifications.ReviewFlag, 0, len(flags))
+			for _, f := range flags {
+				reason := ""
+				if f.Reason != nil {
+					reason = *f.Reason
+				}
+				out = append(out, notifications.ReviewFlag{ID: f.FlagID.String(), Type: f.FlagType,
+					BeneficiaryID: f.BeneficiaryID, Reason: reason, RaisedAt: f.RaisedAt})
+			}
+			return out, nil
+		},
+		SecurityReports: func(ctx context.Context) ([]notifications.SecurityReport, error) {
+			reports, err := securityHandler.Reports(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]notifications.SecurityReport, 0, len(reports))
+			for _, r := range reports {
+				out = append(out, notifications.SecurityReport{ID: r.ReportID, Category: r.CategoryLabel,
+					Reporter: r.ReporterName, ReportedAt: r.ReportedAt, Reviewed: r.Reviewed})
+			}
+			return out, nil
+		},
+		PublishedSince: func(ctx context.Context, since time.Time) ([]notifications.PublishedPayout, error) {
+			schedules, err := payoutRepository.PublishedSince(ctx, since)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]notifications.PublishedPayout, 0, len(schedules))
+			for _, s := range schedules {
+				out = append(out, notifications.PublishedPayout{ID: s.ScheduleID, Title: s.Title, Date: s.PayoutDate,
+					Time: s.PayoutTime, Venue: s.VenueName, PublishedAt: *s.PublishedAt})
+			}
+			return out, nil
+		},
+		BeneficiaryName: func(ctx context.Context, id gocql.UUID) string {
+			b, err := beneficiaryRepository.GetByID(ctx, id)
+			if err != nil {
+				return ""
+			}
+			return beneficiary.DisplayName(b)
+		},
+	}, notifications.NewStore(session))
 
 	// --- Access rules (enforced on the server; the UI only mirrors them) ---
 	// Authenticate must wrap RequireRoles.
@@ -195,6 +249,16 @@ func main() {
 	mux.Handle("POST /api/v1/staff/{id}/reset-password", adminOnly(staffHandler.ResetPassword))
 	mux.Handle("GET /api/v1/settings", adminOnly(settingsHandler.Get))
 	mux.Handle("PUT /api/v1/settings", adminOnly(settingsHandler.Put))
+
+	// Notification bell (security report items are added for administrators only).
+	mux.Handle("GET /api/v1/notifications", staffOnly(notificationHandler.List))
+	mux.Handle("POST /api/v1/notifications/read", staffOnly(notificationHandler.MarkRead))
+	mux.Handle("POST /api/v1/notifications/read-all", staffOnly(notificationHandler.MarkAllRead))
+
+	// Full backup and restore (administrators only).
+	mux.Handle("GET /api/v1/backup/status", adminOnly(backupHandler.Status))
+	mux.Handle("GET /api/v1/backup/export", adminOnly(backupHandler.Export))
+	mux.Handle("POST /api/v1/backup/restore", adminOnly(backupHandler.Restore))
 
 	// Senior citizen app: public, read-only, rate-limited.
 	mux.HandleFunc("POST /api/v1/public/lookup", publicHandler.Lookup)

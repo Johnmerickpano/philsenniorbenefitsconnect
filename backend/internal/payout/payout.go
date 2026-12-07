@@ -576,3 +576,30 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 func money(amount *inf.Dec) string {
 	return new(inf.Dec).Round(amount, 2, inf.RoundHalfUp).String()
 }
+
+// PublishedSince returns the schedules (last quarter to two quarters ahead)
+// that are PUBLISHED and were published at or after since, newest first.
+func (r *Repository) PublishedSince(ctx context.Context, since time.Time) ([]Schedule, error) {
+	now := time.Now().In(manila)
+	firstOfMonth := time.Date(now.Year(), now.Month(), 1, 12, 0, 0, 0, manila)
+	seen := map[string]bool{}
+	var out []Schedule
+	for _, months := range []int{-3, 0, 3, 6} {
+		quarter := beneficiary.YearQuarter(firstOfMonth.AddDate(0, months, 0))
+		if seen[quarter] {
+			continue
+		}
+		seen[quarter] = true
+		list, err := r.ListQuarter(ctx, quarter)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range list {
+			if s.Status == string(schema.PayoutSchedulePublished) && s.PublishedAt != nil && !s.PublishedAt.Before(since) {
+				out = append(out, s)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].PublishedAt.After(*out[j].PublishedAt) })
+	return out, nil
+}

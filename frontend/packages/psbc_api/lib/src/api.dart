@@ -209,6 +209,30 @@ class PsbcApi {
 
   Future<void> reviewSecurityReport(String id) async => client.post('/api/v1/security/reports/$id/review');
 
+  // --- Notification bell ---
+  /// Review queue, published payouts and (administrators only, decided by the
+  /// server) security reports, newest first.
+  Future<NotificationList> notifications() async =>
+      NotificationList((await client.get('/api/v1/notifications') as Map).cast<String, dynamic>());
+
+  Future<void> markNotificationsRead(List<String> keys) async =>
+      client.post('/api/v1/notifications/read', {'keys': keys});
+
+  Future<void> markAllNotificationsRead() async => client.post('/api/v1/notifications/read-all');
+
+  // --- Full backup (administrators) ---
+  Future<BackupStatus> backupStatus() async =>
+      BackupStatus((await client.get('/api/v1/backup/status') as Map).cast<String, dynamic>());
+
+  Future<DownloadedFile> exportBackup() =>
+      client.download('/api/v1/backup/export', null, const Duration(minutes: 15));
+
+  /// Adds only what is missing; existing records are never changed.
+  Future<RestoreResult> restoreBackup(String fileName, Uint8List bytes) async => RestoreResult(
+    (await client.upload('/api/v1/backup/restore', 'file', fileName, bytes, fields: {'confirm': 'RESTORE'}) as Map)
+        .cast<String, dynamic>(),
+  );
+
   Future<Json> settings() async => (await client.get('/api/v1/settings') as Map).cast();
   Future<Json> saveSettings(Json value) async => (await client.put('/api/v1/settings', value) as Map).cast();
 }

@@ -168,3 +168,11 @@ func normalizeNameSearchKey(value string) string {
 
 	return key.String()
 }
+
+// DisplayName is the beneficiary's full name for messages ("" when unknown).
+func DisplayName(b *schema.Beneficiary) string {
+	if name := displayName(b); name != nil {
+		return *name
+	}
+	return ""
+}

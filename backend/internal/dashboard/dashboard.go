@@ -25,6 +25,9 @@ type Handler struct {
 	proxies *proxy.Handler
 	audit   *audit.Logger
 	users   *auth.Repository
+
+	// LastBackup, when set, adds the most recent full backup to the summary.
+	LastBackup func(ctx context.Context) (any, error)
 }
 
 // NewHandler creates the dashboard endpoints.
@@ -64,7 +67,14 @@ func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 	duplicates := flagCounts[string(schema.ReviewPossibleDuplicate)]
 	deceased := flagCounts[string(schema.ReviewDeceasedVerification)]
 
+	var lastBackup any
+	if h.LastBackup != nil {
+		// A failure here only hides the line; the figures still load.
+		lastBackup, _ = h.LastBackup(ctx)
+	}
+
 	httpx.JSON(w, http.StatusOK, map[string]any{
+		"last_backup":        lastBackup,
 		"quarter":            quarter,
 		"total_records":      counts["ALL"],
 		"added_this_quarter": added,

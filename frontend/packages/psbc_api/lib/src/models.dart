@@ -73,6 +73,9 @@ class DashboardSummary {
   int get flaggedDuplicates => _i((json['flagged'] as Map?)?['duplicates']);
   int get flaggedDeceased => _i((json['flagged'] as Map?)?['deceased_checks']);
   int get flaggedOther => _i((json['flagged'] as Map?)?['other']);
+
+  /// The most recent full backup, or null when none was made yet.
+  BackupEvent? get lastBackup => BackupEvent.from(json['last_backup']);
 }
 
 class RecordRow {
@@ -296,4 +299,68 @@ class SecurityReport {
   bool get reviewed => _b(json['reviewed']);
   String? get reviewedBy => _s(json['reviewed_by']);
   DateTime? get reviewedAt => _dt(json['reviewed_at']);
+}
+
+/// One item in the notification bell (built live by the server).
+class NotificationItem {
+  NotificationItem(this.json);
+  final Json json;
+  String get key => json['key'] as String? ?? '';
+
+  /// REVIEW | SECURITY | PAYOUT
+  String get kind => json['kind'] as String? ?? '';
+  String get title => json['title'] as String? ?? '';
+  String get body => json['body'] as String? ?? '';
+  DateTime? get at => _dt(json['at']);
+
+  /// Dashboard route that handles the item, e.g. /review.
+  String get link => json['link'] as String? ?? '/';
+  bool get read => _b(json['read']);
+}
+
+class NotificationList {
+  NotificationList(Json json)
+    : items = _list(json['items']).map(NotificationItem.new).toList(),
+      unread = _i(json['unread']),
+      total = _i(json['total']);
+  final List<NotificationItem> items;
+  final int unread;
+  final int total;
+}
+
+/// The last full backup or restore.
+class BackupEvent {
+  BackupEvent(this.json);
+  final Json json;
+  DateTime? get at => _dt(json['at']);
+  String get byName => json['by_name'] as String? ?? '';
+  String? get fileName => _s(json['file_name']);
+  int get tables => _i(json['tables']);
+  int get rows => _i(json['rows']);
+
+  static BackupEvent? from(Object? v) => v is Map ? BackupEvent(v.cast<String, dynamic>()) : null;
+}
+
+class BackupStatus {
+  BackupStatus(Json json)
+    : lastBackup = BackupEvent.from(json['last_backup']),
+      lastRestore = BackupEvent.from(json['last_restore']),
+      leftOut = (json['left_out'] as List? ?? []).map((e) => '$e').toList(),
+      maxRestoreMb = _i(json['max_restore_mb']);
+  final BackupEvent? lastBackup;
+  final BackupEvent? lastRestore;
+  final List<String> leftOut;
+  final int maxRestoreMb;
+}
+
+/// Outcome of "Restore from backup".
+class RestoreResult {
+  RestoreResult(this.json);
+  final Json json;
+  int get inserted => _i(json['inserted']);
+  int get alreadyPresent => _i(json['already_present']);
+  int get skippedConflict => _i(json['skipped_conflict']);
+  int get invalid => _i(json['invalid']);
+  DateTime? get backupCreatedAt => _dt(json['backup_created_at']);
+  List<String> get problems => (json['problems'] as List? ?? []).map((e) => '$e').toList();
 }

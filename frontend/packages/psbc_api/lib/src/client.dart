@@ -67,6 +67,7 @@ class ApiClient {
     Map<String, Object?>? query,
     Object? body,
     bool retried = false,
+    Duration? wait,
   }) async {
     final request = http.Request(method, uri(path, query))..headers.addAll(defaultHeaders);
     if (body != null) {
@@ -75,14 +76,14 @@ class ApiClient {
     }
     http.Response response;
     try {
-      response = await http.Response.fromStream(await _http.send(request).timeout(timeout));
+      response = await http.Response.fromStream(await _http.send(request).timeout(wait ?? timeout));
     } on TimeoutException {
       throw ApiException(0, 'The server took too long to respond. Please try again.');
     } catch (_) {
       throw ApiException(0, 'Cannot reach the server. Check your internet connection and try again.');
     }
     if (response.statusCode == 401 && !retried && !path.startsWith('/api/v1/auth/')) {
-      if (await _refresh()) return _send(method, path, query: query, body: body, retried: true);
+      if (await _refresh()) return _send(method, path, query: query, body: body, retried: true, wait: wait);
       onSessionExpired?.call();
     }
     return response;
@@ -147,20 +148,29 @@ class ApiClient {
   Future<dynamic> patch(String path, Object body) async => _decode(await _send('PATCH', path, body: body));
   Future<dynamic> delete(String path) async => _decode(await _send('DELETE', path));
 
-  /// GET a binary file (Excel export).
-  Future<DownloadedFile> download(String path, [Map<String, Object?>? query]) async {
-    final response = await _send('GET', path, query: query);
+  /// GET a binary file (Excel export). [wait] overrides the usual timeout for
+  /// files the server takes long to build (full backup).
+  Future<DownloadedFile> download(String path, [Map<String, Object?>? query, Duration? wait]) async {
+    final response = await _send('GET', path, query: query, wait: wait);
     if (response.statusCode != 200) _decode(response);
     final disposition = response.headers['content-disposition'] ?? '';
     final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);
     return DownloadedFile(match?.group(1) ?? 'download.xlsx', response.bodyBytes);
   }
 
-  /// Multipart upload of one file (masterlist import).
-  Future<dynamic> upload(String path, String field, String fileName, Uint8List bytes) async {
+  /// Multipart upload of one file (masterlist import, backup restore), with
+  /// optional extra form fields.
+  Future<dynamic> upload(
+    String path,
+    String field,
+    String fileName,
+    Uint8List bytes, {
+    Map<String, String> fields = const {},
+  }) async {
     Future<http.Response> send() async {
       final request = http.MultipartRequest('POST', uri(path))
         ..headers.addAll(defaultHeaders)
+        ..fields.addAll(fields)
         ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: fileName));
       try {
         return await http.Response.fromStream(await _http.send(request).timeout(const Duration(minutes: 10)));

@@ -8,6 +8,7 @@ import 'package:psbc_ui/psbc_ui.dart';
 import '../providers.dart';
 import '../ui.dart';
 import '../web_files.dart';
+import '../widgets/backup_section.dart';
 import '../widgets/batch_panel.dart';
 import '../widgets/proxy_panel.dart';
 import '../widgets/record_dialogs.dart';
@@ -136,6 +137,8 @@ class _PageHeader extends ConsumerWidget {
             Text(context.tr('Dashboard Overview'), style: t.headlineMedium),
             const SizedBox(height: 4),
             Text(details, style: t.bodyMedium!.copyWith(color: PsbcColors.textMuted)),
+            const SizedBox(height: 4),
+            LastBackupNote(onOpenSettings: () => context.go('/settings')),
           ],
         ),
         Wrap(

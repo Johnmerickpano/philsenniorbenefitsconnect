@@ -214,3 +214,7 @@ func (h *Handler) load(ctx context.Context) ([]ReportView, error) {
 	}
 	return reports, nil
 }
+
+// Reports returns every report with its review state, newest first
+// (used by the notification bell; callers must restrict it to administrators).
+func (h *Handler) Reports(ctx context.Context) ([]ReportView, error) { return h.load(ctx) }

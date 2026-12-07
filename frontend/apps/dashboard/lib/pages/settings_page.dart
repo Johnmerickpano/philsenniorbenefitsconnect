@@ -5,8 +5,10 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../ui.dart';
+import '../web_files.dart';
+import '../widgets/backup_section.dart';
 
-/// Admin only: review rules and (read-only) security policy.
+/// Admin only: review rules, (read-only) security policy, full backup and restore.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -123,6 +125,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                 ],
               ),
+            ),
+            const SizedBox(height: 20),
+            BackupSection(
+              pickFile: () async {
+                final file = await pickXlsx();
+                return file == null ? null : (name: file.name, bytes: file.bytes);
+              },
+              saveFile: saveFile,
             ),
           ],
         );

@@ -7,6 +7,8 @@
 //
 // After any change, call `ref.refreshData()` to reload every data provider.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
@@ -162,6 +164,21 @@ final securityReportsProvider = FutureProvider<(List<SecurityReport>, int)>((ref
   return ref.watch(apiProvider).securityReports();
 });
 
+/// How often the notification bell checks for new items while signed in.
+const notificationPollInterval = Duration(seconds: 60);
+
+/// The notification bell: review queue, published payouts and (administrators
+/// only, decided by the server) security reports. Refreshes itself every minute.
+final notificationsProvider = FutureProvider<NotificationList>((ref) async {
+  if (ref.watch(profileProvider) == null) return NotificationList(const {});
+  final timer = Timer(notificationPollInterval, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(apiProvider).notifications();
+});
+
+/// Last full backup / restore (administrators only).
+final backupStatusProvider = FutureProvider<BackupStatus>((ref) => ref.watch(apiProvider).backupStatus());
+
 /// Audit log of one day (YYYY-MM-DD) with "load more".
 class AuditState {
   const AuditState(this.entries, this.cursor);
@@ -205,6 +222,8 @@ void _refreshData(void Function(ProviderOrFamily) invalidate) {
     staffProvider,
     settingsProvider,
     securityReportsProvider,
+    notificationsProvider,
+    backupStatusProvider,
     metaProvider,
     auditProvider,
   ]) {
