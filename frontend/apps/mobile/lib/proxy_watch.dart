@@ -28,7 +28,8 @@ class ProxyNotice {
     'REQ:FOR_REVIEW' => 'OSCA staff will check it. Please wait for the result.',
     'REQ:INCOMPLETE' => 'Open the request to see what to fix, then send it again.',
     'REQ:DENIED' => 'Open the request to see the reason. You may visit the OSCA office for help.',
-    'STAGE:AWAITING_DOCUMENTS' => 'Your representative must bring the documents to the OSCA office.',
+    'STAGE:AWAITING_DOCUMENTS' =>
+      'OSCA checked your documents. Your representative must now bring the originals and photocopies to the OSCA office.',
     'STAGE:DOCUMENTS_CHECKING' => 'Please wait while OSCA checks the documents.',
     'STAGE:ACTIVE' => 'Your representative may now claim your payout. They must bring your OSCA ID card.',
     'STAGE:REVOKED' => 'Please visit the OSCA office if you need a new representative.',

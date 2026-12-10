@@ -17,11 +17,16 @@ func TestDeriveVerification(t *testing.T) {
 		{"older registration", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified}, Verified},
 		{"proof of life missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Life: DocMissing}, Incomplete},
 		{"osca id submitted", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, OSCAID: DocSubmitted}, Pending},
-		{"all six done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocNotRequired, DocVerified, ""}, Verified},
+		{"all six done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocNotRequired, DocVerified, "", "", ""}, Verified},
 		// The photo was added last: empty on older rows ("not recorded").
 		{"photo missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Photo: DocMissing}, Incomplete},
 		{"photo submitted", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Photo: DocSubmitted}, Pending},
-		{"all seven done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocVerified, DocVerified, DocVerified}, Verified},
+		{"all seven done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocVerified, DocVerified, DocVerified, "", ""}, Verified},
+		// OSCA's 8 requirements: the whole-body picture and barangay certification came last.
+		{"body photo missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, BodyPhoto: DocMissing}, Incomplete},
+		{"barangay not required", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Barangay: DocNotRequired}, Verified},
+		{"all eight done", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, OSCAID: DocVerified, Relationship: DocVerified,
+			Photo: DocVerified, BodyPhoto: DocVerified, Barangay: DocNotRequired}, Verified},
 	}
 	for _, tc := range cases {
 		if got := DeriveVerification(tc.docs); got != tc.want {
@@ -35,9 +40,9 @@ func TestValidateDocsDefaults(t *testing.T) {
 	if errs := validateDocs(&fresh, true); len(errs) != 0 {
 		t.Fatalf("unexpected errors: %v", errs)
 	}
-	if fresh.DocLife != DocMissing || fresh.DocOSCAID != DocMissing || fresh.DocRel != DocMissing ||
-		fresh.DocPhoto != DocMissing {
-		t.Fatalf("new registration should default every document to MISSING: %+v", fresh)
+	if fresh.DocOSCAID != DocMissing || fresh.DocRel != DocMissing || fresh.DocPhoto != DocMissing ||
+		fresh.DocBodyPhoto != DocMissing || fresh.DocBarangay != DocNotRequired || fresh.DocLife != "" {
+		t.Fatalf("new registration should default the 8 requirements (barangay: not required; old proof of life: unrecorded): %+v", fresh)
 	}
 	older := registerRequest{DocLetter: DocVerified, DocID: DocVerified, DocMed: DocVerified}
 	validateDocs(&older, false)

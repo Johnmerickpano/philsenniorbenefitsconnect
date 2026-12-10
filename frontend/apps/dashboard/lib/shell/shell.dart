@@ -40,8 +40,7 @@ const _overview = [
   _NavItem('/', 'Dashboard', Icons.space_dashboard_outlined),
   _NavItem('/records', 'Beneficiary Records', Icons.groups_2_outlined),
   _NavItem('/review', 'Review Queue', Icons.fact_check_outlined, badge: true),
-  _NavItem('/proxy-requests', 'Proxy Requests', Icons.how_to_reg_outlined, proxyBadge: true),
-  _NavItem('/proxies', 'Proxy & Bedridden', Icons.personal_injury_outlined),
+  _NavItem('/proxies', 'Proxy & Bedridden', Icons.personal_injury_outlined, proxyBadge: true),
   _NavItem('/batch', 'Excel Batch & Reports', Icons.table_view_outlined),
   _NavItem('/payouts', 'Payout Schedules', Icons.calendar_month_outlined),
 ];

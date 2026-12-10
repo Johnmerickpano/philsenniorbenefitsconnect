@@ -34,6 +34,8 @@ var skippedTables = map[string]string{
 	"dashboard_metrics_cache":    "cached figures, recomputed",
 	"schema_migrations":          "database version bookkeeping",
 	"notification_reads_by_user": "notification read marks",
+	"proxy_request_files":        "uploaded request documents (too large for a workbook; copy the database)",
+	"proxy_file_chunks":          "uploaded request documents (too large for a workbook; copy the database)",
 }
 
 // excludedColumn reports whether a column is never exported or restored.
@@ -109,6 +111,9 @@ func loadTables(ctx context.Context, session *gocql.Session, keyspace string) (m
 			}
 			return a.name < b.name
 		})
+		if _, skip := skippedTables[t.name]; skip {
+			continue // never exported, so its column types do not matter
+		}
 		for _, c := range t.columns {
 			if !supportedType(c.cqlType) {
 				return nil, fmt.Errorf("table %s column %s has type %s, which backups do not support yet",

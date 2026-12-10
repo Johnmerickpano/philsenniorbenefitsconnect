@@ -198,6 +198,8 @@ class _ProxyRow extends StatelessWidget {
                   if (e.docRelationship != null) DocChip(label: 'REL', status: e.docRelationship!),
                   if (e.docLife != null) DocChip(label: 'LIFE', status: e.docLife!),
                   if (e.docPhoto != null) DocChip(label: 'PHOTO', status: e.docPhoto!),
+                  if (e.docBodyPhoto != null) DocChip(label: 'BODY', status: e.docBodyPhoto!),
+                  if (e.docBarangay != null) DocChip(label: 'BRGY', status: e.docBarangay!),
                 ],
               );
               final tags = Wrap(
@@ -363,6 +365,8 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
             'doc_relationship': d.docRelationship,
             'doc_life': d.docLife,
             'doc_photo': d.docPhoto,
+            'doc_body_photo': d.docBodyPhoto,
+            'doc_barangay': d.docBarangay,
           };
           _homeVisit ??= d.homeVisit;
           _letterIsSpa ??= d.letterIsSpa;
@@ -425,6 +429,12 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
                 if (doc.key == 'doc_letter')
                   _SpaSwitch(value: _letterIsSpa ?? false, onChanged: (v) => setState(() => _letterIsSpa = v)),
               ],
+              if (d.docLife != null)
+                DocPicker(
+                  doc: legacyLifeDocument,
+                  value: _docs!['doc_life'],
+                  onChanged: (v) => setState(() => _docs!['doc_life'] = v),
+                ),
               FormText(
                 label: context.tr('Latest proof of life date'),
                 controller: _lifeDate,
@@ -475,7 +485,9 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   String? _condition = 'BEDRIDDEN';
   // Bedridden and severely ill beneficiaries need a home visit by default.
   bool _homeVisit = true;
-  final Map<String, String?> _docs = {for (final d in proxyDocuments) d.key: 'MISSING'};
+  final Map<String, String?> _docs = {
+    for (final d in proxyDocuments) d.key: d.key == 'doc_barangay' ? 'NOT_REQUIRED' : 'MISSING',
+  };
 
   bool get _full => _capacity != null && _capacity!.active >= _capacity!.max;
 
@@ -687,7 +699,7 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                 onPressed: () {
                   final id = _openRequest!.id;
                   Navigator.pop(context);
-                  context.go('/proxy-requests?id=$id');
+                  context.go('/proxies?tab=requests&id=$id');
                 },
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: Text(context.tr('Open the request')),
@@ -872,41 +884,70 @@ const proxyIdTypes = [
 /// One supporting document of an authorized representative.
 typedef ProxyDocument = ({String key, String label, String? hint, bool optional});
 
-/// The supporting-documents checklist, in the order staff check them.
+/// OSCA's 8 requirements for a bedridden senior's representative, in OSCA's
+/// order. The same keys are used for the files uploaded from the senior app.
 const List<ProxyDocument> proxyDocuments = [
   (
+    key: 'doc_med',
+    label: 'Medical certificate or clinical abstract',
+    hint:
+        'Original, from a licensed doctor (with PRC license number) or the City Health Office, stating that the senior is bedridden and cannot travel.',
+    optional: true,
+  ),
+  (
     key: 'doc_letter',
-    label: 'Authorization letter signed or thumbmarked by the senior',
-    hint: 'A Special Power of Attorney (SPA) may be used instead for large amounts.',
+    label: 'Authorization letter',
+    hint:
+        'Signed by the senior, or with the right thumbmark witnessed and signed by the Punong Barangay or the Barangay Senior Citizen President.',
     optional: false,
   ),
-  (key: 'doc_id', label: 'Valid government ID of representative', hint: null, optional: false),
+  (
+    key: 'doc_body_photo',
+    label: 'Whole-body picture of the senior',
+    hint: 'Recent photo showing the senior lying in bed, printed on bond paper.',
+    optional: false,
+  ),
+  (
+    key: 'doc_photo',
+    label: 'Proof-of-life picture',
+    hint:
+        'Recent photo of the senior and the representative together, holding the authorization letter and a current calendar or newspaper.',
+    optional: false,
+  ),
   (
     key: 'doc_osca_id',
-    label: "Beneficiary's OSCA ID (photocopy with signature or thumbmark)",
-    hint: null,
+    label: "Senior's OSCA ID",
+    hint: 'Original and 2–3 photocopies, with 3 specimen signatures or thumbmarks of the senior beside the copy.',
+    optional: false,
+  ),
+  (
+    key: 'doc_id',
+    label: "Representative's valid government ID",
+    hint: 'Original and 2–3 photocopies, with 3 specimen signatures of the representative beside the copy.',
     optional: false,
   ),
   (
     key: 'doc_relationship',
     label: 'Proof of relationship',
-    hint: 'Birth or marriage certificate, or a barangay caretaker certificate',
+    hint: 'Photocopy of the PSA birth certificate (child or grandchild) or marriage certificate (spouse).',
     optional: true,
   ),
-  (key: 'doc_med', label: 'Medical certificate', hint: 'Needed when the senior is bedridden or ill.', optional: true),
   (
-    key: 'doc_photo',
-    label: 'Recent photo of the senior and representative together',
-    hint: 'Holding the authorization letter or a current calendar.',
-    optional: false,
-  ),
-  (
-    key: 'doc_life',
-    label: 'Proof of life',
-    hint: 'Photo with the current date, or a barangay certificate of existence. Refresh every payout.',
-    optional: false,
+    key: 'doc_barangay',
+    label: 'Barangay certification (if required)',
+    hint: 'Certifies that the senior lives in the barangay and is truly bedridden there.',
+    optional: true,
   ),
 ];
+
+/// The proof-of-life check of older registrations (now part of the
+/// proof-of-life picture); shown only where it was recorded.
+const ProxyDocument legacyLifeDocument = (
+  key: 'doc_life',
+  label: 'Proof of life (old checklist)',
+  hint: 'Recorded before the 8-item checklist. Set it to Not required once the proof-of-life picture is checked.',
+  optional: true,
+);
 
 /// "SPA instead" switch shown under the authorization letter.
 class _SpaSwitch extends StatelessWidget {

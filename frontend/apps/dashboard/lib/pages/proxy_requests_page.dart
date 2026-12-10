@@ -76,7 +76,7 @@ class _ProxyRequestsPageState extends ConsumerState<ProxyRequestsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await showProxyRequestReview(context, id);
-      if (mounted) context.go('/proxy-requests');
+      if (mounted) context.go('/proxies?tab=requests');
     });
   }
 
@@ -104,7 +104,7 @@ class _ProxyRequestsPageState extends ConsumerState<ProxyRequestsPage> {
       children: [
         SectionHeader(
           badge: const RestrictedBadge(),
-          title: context.tr('Proxy Requests'),
+          title: context.tr('Online requests'),
           subtitle: context.tr(
             'Authorized-representative requests sent from the senior app. Staff verify, ask for a fix, or deny; walk-ins registered at the office are listed as Verified.',
           ),

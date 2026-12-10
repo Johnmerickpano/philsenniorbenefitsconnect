@@ -6,6 +6,8 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../ui.dart';
+import '../web_files.dart';
+import 'proxy_panel.dart' show proxyDocuments;
 
 /// One online representative request in the list. Tapping opens the review.
 class ProxyRequestCard extends StatelessWidget {
@@ -138,7 +140,7 @@ class _ProxyRequestReviewState extends ConsumerState<ProxyRequestReview> {
         context,
         title: context.tr('Verify this request?'),
         message: context.tr(
-          'The representative is registered with every document still missing. The family brings the documents to the OSCA office (or staff check them on the home visit).',
+          'The representative is registered, and the senior app tells them to bring the original documents to the OSCA office (or staff check them on the home visit).',
         ),
         confirmLabel: context.tr('Verify'),
       )) {
@@ -351,6 +353,10 @@ class _ReviewBody extends StatelessWidget {
             foreground: PsbcColors.warning,
           ),
         ],
+        if (r.source == 'APP') ...[
+          heading('Uploaded documents'),
+          _FilesSection(detail: detail),
+        ],
         if (detail.canDecide) ...[
           heading('Automatic checks'),
           for (final check in detail.checks) _CheckRow(check: check),
@@ -492,3 +498,203 @@ String eventLabel(String type) => switch (type) {
   'WALK_IN_REGISTERED' => 'Registered at the OSCA office (walk-in)',
   _ => type,
 };
+
+/// The documents uploaded from the senior app, grouped by OSCA's 8
+/// requirements, with View and Accept / Reject for each file.
+class _FilesSection extends ConsumerStatefulWidget {
+  const _FilesSection({required this.detail});
+  final ProxyRequestDetail detail;
+
+  @override
+  ConsumerState<_FilesSection> createState() => _FilesSectionState();
+}
+
+class _FilesSectionState extends ConsumerState<_FilesSection> {
+  String? _busy;
+
+  String get _requestId => widget.detail.request.id;
+
+  Future<void> _open(ProxyFile f) async {
+    setState(() => _busy = f.id);
+    try {
+      final file = await ref.read(apiProvider).proxyRequestFile(_requestId, f.id);
+      if (!mounted) return;
+      if (f.isImage) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => Dialog(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(f.fileName),
+                  trailing: IconButton(
+                    tooltip: context.tr('Close'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                Flexible(child: InteractiveViewer(child: Image.memory(file.bytes, fit: BoxFit.contain))),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        );
+      } else {
+        saveFile(DownloadedFile(f.fileName, file.bytes), type: f.contentType);
+      }
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _review(ProxyFile f, String review) async {
+    var note = '';
+    if (review == 'REJECTED') {
+      final entered = await _askFileNote(context, f.fileName);
+      if (entered == null) return;
+      note = entered;
+    }
+    setState(() => _busy = f.id);
+    try {
+      await ref.read(apiProvider).reviewProxyRequestFile(_requestId, f.id, review, note: note);
+      ref.invalidate(proxyRequestDetailProvider(_requestId));
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final files = widget.detail.files;
+    final canReview = widget.detail.canDecide;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.tr(
+            'Check each file against OSCA\'s 8 requirements. The originals are still brought to the office after Verify.',
+          ),
+          style: t.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        for (final (i, doc) in proxyDocuments.indexed) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              '${i + 1}. ${context.tr(doc.label)}',
+              style: t.labelLarge,
+            ),
+          ),
+          if (files.every((f) => f.docKey != doc.key))
+            Text(
+              context.tr(doc.optional && doc.key == 'doc_barangay' ? 'Not uploaded (only if required).' : 'Not uploaded yet.'),
+              style: t.bodySmall!.copyWith(
+                color: doc.key == 'doc_barangay' ? PsbcColors.textSubtle : PsbcColors.danger,
+              ),
+            ),
+          for (final f in files.where((f) => f.docKey == doc.key))
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: switch (f.review) {
+                  'ACCEPTED' => PsbcColors.successBg,
+                  'REJECTED' => PsbcColors.dangerBg,
+                  _ => PsbcColors.attentionBg,
+                },
+                borderRadius: BorderRadius.circular(PsbcRadii.md),
+              ),
+              child: Row(
+                children: [
+                  Icon(f.isImage ? Icons.image_outlined : Icons.description_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(f.fileName, style: t.bodyMedium, overflow: TextOverflow.ellipsis),
+                        Text(
+                          [
+                            '${(f.size / 1024).ceil()} KB',
+                            Fmt.dateTime(f.uploadedAt),
+                            context.tr(switch (f.review) {
+                              'ACCEPTED' => 'Accepted',
+                              'REJECTED' => 'Rejected',
+                              _ => 'Waiting for review',
+                            }),
+                            if (f.reviewedByName.isNotEmpty) f.reviewedByName,
+                          ].join(' · '),
+                          style: t.bodySmall,
+                        ),
+                        if (f.reviewNote.isNotEmpty) Text(f.reviewNote, style: t.bodySmall),
+                      ],
+                    ),
+                  ),
+                  if (_busy == f.id)
+                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  else ...[
+                    TextButton(
+                      onPressed: () => _open(f),
+                      child: Text(context.tr(f.isImage ? 'View' : 'Download')),
+                    ),
+                    if (canReview && f.review != 'ACCEPTED')
+                      TextButton(onPressed: () => _review(f, 'ACCEPTED'), child: Text(context.tr('Accept'))),
+                    if (canReview && f.review != 'REJECTED')
+                      TextButton(
+                        onPressed: () => _review(f, 'REJECTED'),
+                        style: TextButton.styleFrom(foregroundColor: PsbcColors.danger),
+                        child: Text(context.tr('Reject')),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Asks why a file is rejected (the senior reads it in the app).
+Future<String?> _askFileNote(BuildContext context, String fileName) {
+  final controller = TextEditingController();
+  String? error;
+  return showDialog<String>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => FormDialog(
+        title: context.tr('Reject this file'),
+        subtitle: fileName,
+        width: 480,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('CANCEL'))),
+          FilledButton(
+            onPressed: () {
+              final note = controller.text.trim();
+              if (note.isEmpty) {
+                setState(() => error = context.tr('Write what is wrong with the file.'));
+                return;
+              }
+              Navigator.pop(context, note);
+            },
+            child: Text(context.tr('Reject')),
+          ),
+        ],
+        child: FormText(
+          label: context.tr('What is wrong (the senior sees this)'),
+          controller: controller,
+          maxLines: 3,
+          required: true,
+          autofocus: true,
+          error: error,
+        ),
+      ),
+    ),
+  );
+}

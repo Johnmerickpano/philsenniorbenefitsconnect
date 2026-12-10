@@ -429,7 +429,7 @@ class _ProxyRequestsCard extends ConsumerWidget {
             ],
           ),
           FilledButton.icon(
-            onPressed: () => context.go('/proxy-requests'),
+            onPressed: () => context.go('/proxies?tab=requests'),
             iconAlignment: IconAlignment.end,
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
             label: Text(context.tr(forReview > 0 ? 'Review requests' : 'Open Proxy Requests')),

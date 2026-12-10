@@ -493,6 +493,8 @@ CREATE TABLE IF NOT EXISTS psbc.proxy_registry (
     doc_med text,
     doc_osca_id text,
     doc_photo text,
+    doc_body_photo text,
+    doc_barangay text,
     doc_relationship text,
     home_visit boolean,
     id_key text,
@@ -515,6 +517,29 @@ CREATE TABLE IF NOT EXISTS psbc.proxy_request_events (
     status text,
     PRIMARY KEY (request_id, event_id)
 ) WITH CLUSTERING ORDER BY (event_id ASC);
+
+CREATE TABLE IF NOT EXISTS psbc.proxy_request_files (
+    request_id timeuuid,
+    file_id timeuuid,
+    chunk_count int,
+    content_type text,
+    doc_key text,
+    file_name text,
+    review text,
+    review_note text,
+    reviewed_at timestamp,
+    reviewed_by_name text,
+    size_bytes int,
+    uploaded_at timestamp,
+    PRIMARY KEY (request_id, file_id)
+) WITH CLUSTERING ORDER BY (file_id ASC);
+
+CREATE TABLE IF NOT EXISTS psbc.proxy_file_chunks (
+    file_id timeuuid,
+    chunk_no int,
+    data blob,
+    PRIMARY KEY (file_id, chunk_no)
+) WITH CLUSTERING ORDER BY (chunk_no ASC);
 
 CREATE TABLE IF NOT EXISTS psbc.proxy_requests_by_beneficiary (
     beneficiary_id uuid,
@@ -615,6 +640,8 @@ CREATE TABLE IF NOT EXISTS psbc.representatives_by_beneficiary (
     doc_osca_id text,
     doc_relationship text,
     doc_photo text,
+    doc_body_photo text,
+    doc_barangay text,
     home_visit boolean,
     id_key text,
     id_number_last4 text,

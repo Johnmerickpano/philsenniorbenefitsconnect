@@ -173,6 +173,17 @@ class PsbcApi {
         .cast(),
   );
 
+  /// One uploaded document of a request (staff only; every view is audit-logged).
+  Future<DownloadedFile> proxyRequestFile(String id, String fileId) =>
+      client.download('/api/v1/proxy-requests/$id/files/$fileId');
+
+  /// Accept a file, or reject it with a note the senior will read.
+  Future<ProxyFile> reviewProxyRequestFile(String id, String fileId, String review, {String note = ''}) async =>
+      ProxyFile(
+        (await client.post('/api/v1/proxy-requests/$id/files/$fileId/review', {'review': review, 'note': note}) as Map)
+            .cast(),
+      );
+
   // --- Payout schedules ---
   Future<List<Schedule>> schedules(String quarter) async =>
       listOf((await client.get('/api/v1/payouts', {'quarter': quarter}))['data']).map(Schedule.new).toList();
@@ -312,4 +323,33 @@ class LookupApi {
     resubmit ? '/api/v1/public/proxy-requests/resubmit' : '/api/v1/public/proxy-requests',
     {'osca_id': oscaId, 'birth_date': birthDate, ...form},
   ) as Map).cast();
+
+  /// Uploads one document ([docKey] is one of OSCA's 8 requirements) to the
+  /// senior's open request.
+  Future<ProxyFile> uploadProxyFile({
+    required String oscaId,
+    required String birthDate,
+    required String docKey,
+    required String fileName,
+    required Uint8List bytes,
+  }) async => ProxyFile(
+    (await client.upload(
+              '/api/v1/public/proxy-requests/files',
+              'file',
+              fileName,
+              bytes,
+              fields: {'osca_id': oscaId, 'birth_date': birthDate, 'doc_key': docKey},
+            )
+            as Map)
+        .cast(),
+  );
+
+  /// Removes a file OSCA has not accepted yet.
+  Future<void> removeProxyFile({required String oscaId, required String birthDate, required String fileId}) async {
+    await client.post('/api/v1/public/proxy-requests/files/remove', {
+      'osca_id': oscaId,
+      'birth_date': birthDate,
+      'file_id': fileId,
+    });
+  }
 }

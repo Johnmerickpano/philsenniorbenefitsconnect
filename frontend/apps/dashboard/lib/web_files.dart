@@ -31,11 +31,8 @@ Future<PickedFile?> pickXlsx() {
 }
 
 /// Saves a downloaded file through the browser.
-void saveFile(DownloadedFile file) {
-  final blob = web.Blob(
-    [file.bytes.toJS].toJS,
-    web.BlobPropertyBag(type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-  );
+void saveFile(DownloadedFile file, {String type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}) {
+  final blob = web.Blob([file.bytes.toJS].toJS, web.BlobPropertyBag(type: type));
   final url = web.URL.createObjectURL(blob);
   final anchor = web.HTMLAnchorElement()
     ..href = url

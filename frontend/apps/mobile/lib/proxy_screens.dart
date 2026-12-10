@@ -8,6 +8,7 @@ import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
 import 'providers.dart';
+import 'proxy_documents.dart';
 import 'proxy_watch.dart';
 
 // ---------------------------------------------------------------- labels
@@ -250,6 +251,15 @@ class _RepresentativeCardState extends ConsumerState<RepresentativeCard> {
           ],
         ],
       );
+      if (p.stage == 'AWAITING_DOCUMENTS') {
+        actions.add(
+          FilledButton.icon(
+            onPressed: () => showRequirementsDialog(context, bring: true),
+            icon: const Icon(Icons.inventory_2_outlined, size: 26),
+            label: Text(context.tr('See what to bring')),
+          ),
+        );
+      }
       if (p.requestStatus == 'INCOMPLETE' && p.stage.isEmpty) {
         actions.add(
           FilledButton.icon(
@@ -482,14 +492,6 @@ class ProxyIntroScreen extends StatelessWidget {
   const ProxyIntroScreen({super.key, required this.login});
   final SeniorLogin login;
 
-  static const documents = [
-    'Your OSCA Senior ID card',
-    "The representative's valid government ID",
-    'An authorization letter signed or thumbmarked by you',
-    'A recent photo of you and the representative together',
-    'A medical certificate, if you are bedridden or ill',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -513,15 +515,28 @@ class ProxyIntroScreen extends StatelessWidget {
         ),
         _checkLine(context, 'You can have only one representative.', icon: Icons.person_rounded),
         const SizedBox(height: 14),
-        Text(context.tr('What your representative will bring to OSCA'), style: t.titleMedium),
+        Text(context.tr('Official requirements (Bedridden Representative)'), style: t.titleMedium),
+        const SizedBox(height: 6),
+        Text(
+          context.tr('Prepare these first. In step 4 you send a photo of each one; the originals are brought to OSCA later.'),
+          style: t.bodyLarge,
+        ),
         const SizedBox(height: 10),
-        for (final d in documents) _checkLine(context, d, icon: Icons.description_outlined),
+        for (final (i, r) in requirements.indexed)
+          _checkLine(context, '${i + 1}. ${context.tr(r.title)}', icon: Icons.description_outlined),
+        OutlinedButton.icon(
+          onPressed: () => showRequirementsDialog(context),
+          icon: const Icon(Icons.list_alt_rounded, size: 26),
+          label: Text(context.tr('See the full requirements')),
+        ),
         const SizedBox(height: 14),
         InfoNotice(
           large: true,
           icon: Icons.schedule_rounded,
-          title: context.tr('It takes about 3 minutes'),
-          message: context.tr('You will answer 3 short steps. OSCA staff will review your request.'),
+          title: context.tr('4 short steps'),
+          message: context.tr(
+            'The senior, the representative, a check of the details, then the documents. OSCA staff will review your request.',
+          ),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
@@ -558,6 +573,15 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
   bool _sending = false;
   Map<String, String> _errors = {};
   String? _error;
+
+  /// Step 4: files chosen on the phone, by requirement.
+  final Map<String, List<PickedDoc>> _picked = {};
+  Set<String> _missing = {};
+  bool _shownRequirements = false;
+
+  /// Set once the request itself was saved (a retry then only sends files).
+  String? _reference;
+  String? _progress;
   final _details = TextEditingController();
   final _name = TextEditingController();
   final _mobile = TextEditingController();
@@ -571,7 +595,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
     'rep_mobile': 1,
     'id_type': 1,
     'id_number': 1,
-    'confirmed': 2,
+    'confirmed': 3,
   };
 
   @override
@@ -616,7 +640,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
       if (_idType == null) e['id_type'] = "Choose the representative's valid ID.";
       final id = _idNumber.text.replaceAll(RegExp(r'[\s-]'), '');
       if (id.length < 4 || id.length > 30) e['id_number'] = 'Enter the ID number exactly as printed.';
-    } else if (!_confirmed) {
+    } else if (step == 3 && !_confirmed) {
       e['confirmed'] = 'Please confirm that the information is true.';
     }
     return e;
@@ -629,6 +653,13 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
       _error = null;
       if (e.isEmpty) _step++;
     });
+    // The official list pops up once, when the documents step opens.
+    if (e.isEmpty && _step == 3 && !_shownRequirements) {
+      _shownRequirements = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showRequirementsDialog(context);
+      });
+    }
   }
 
   void _back() {
@@ -643,61 +674,94 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
     }
   }
 
+  Map<String, Object?> get _form => {
+    'condition': _condition,
+    'condition_details': _details.text.trim(),
+    'home_visit': _homeVisit,
+    'rep_name': _name.text.trim(),
+    'relationship': _relationship,
+    'rep_mobile': _mobile.text.trim(),
+    'id_type': _idType,
+    'id_number': _idNumber.text.trim(),
+    'confirmed': _confirmed,
+  };
+
+  /// A new request is saved first and its files sent after. A fixed request
+  /// sends its new files first, then goes back to OSCA, so staff never see it
+  /// half done. If a file fails, Send again only sends what is left.
   Future<void> _send() async {
-    final e = _check(2);
-    if (e.isNotEmpty) {
-      setState(() => _errors = e);
+    final e = _check(3);
+    final missing = missingRequirements(_picked, widget.fix?.files ?? const []);
+    if (e.isNotEmpty || missing.isNotEmpty) {
+      setState(() {
+        _errors = e;
+        _missing = missing;
+        _error = missing.isEmpty ? null : 'Please add a photo or file for every required document.';
+      });
       return;
     }
     setState(() {
       _sending = true;
       _error = null;
       _errors = {};
+      _missing = {};
     });
     final resubmit = widget.fix != null;
+    final api = ref.read(lookupApiProvider);
+    Future<void> submit() async {
+      final res = await api.submitProxyRequest(
+        oscaId: widget.login.oscaId,
+        birthDate: widget.login.birthDate,
+        resubmit: resubmit,
+        form: _form,
+      );
+      _reference = res['reference_no'] as String? ?? '';
+    }
+
+    Future<void> upload() => uploadPicked(
+      ref,
+      widget.login,
+      _picked,
+      onProgress: (done, total) {
+        if (mounted && done < total) {
+          setState(() => _progress = context.tr('Sending {done} of {total}…', {'done': done + 1, 'total': total}));
+        }
+      },
+    );
+
     try {
-      final res = await ref
-          .read(lookupApiProvider)
-          .submitProxyRequest(
-            oscaId: widget.login.oscaId,
-            birthDate: widget.login.birthDate,
-            resubmit: resubmit,
-            form: {
-              'condition': _condition,
-              'condition_details': _details.text.trim(),
-              'home_visit': _homeVisit,
-              'rep_name': _name.text.trim(),
-              'relationship': _relationship,
-              'rep_mobile': _mobile.text.trim(),
-              'id_type': _idType,
-              'id_number': _idNumber.text.trim(),
-              'confirmed': _confirmed,
-            },
-          );
+      if (resubmit) {
+        await upload();
+        if (_reference == null) await submit();
+      } else {
+        if (_reference == null) await submit();
+        await upload();
+      }
       if (!mounted) return;
       ref.read(proxyWatchProvider).remember(widget.login.oscaId, 'REQ:FOR_REVIEW');
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => ProxySuccessScreen(
-            login: widget.login,
-            referenceNo: res['reference_no'] as String? ?? '',
-            resubmit: resubmit,
-          ),
+          builder: (_) =>
+              ProxySuccessScreen(login: widget.login, referenceNo: _reference ?? widget.fix!.referenceNo, resubmit: resubmit),
         ),
       );
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
         _sending = false;
+        _progress = null;
         if (err.fields.isNotEmpty) {
           _errors = err.fields;
-          _step = err.fields.keys.map((k) => _stepOf[k] ?? 2).reduce((a, b) => a < b ? a : b);
+          _step = err.fields.keys.map((k) => _stepOf[k] ?? 3).reduce((a, b) => a < b ? a : b);
         } else if (err.isNetwork) {
           _error = 'No internet connection. Please check your mobile data or Wi-Fi and try again.';
         } else if (err.isRateLimited) {
           _error = 'Too many requests today. Please try again tomorrow or visit the OSCA office.';
         } else {
           _error = err.message.isEmpty ? 'Something went wrong. Please try again.' : err.message;
+        }
+        if (_reference != null && !resubmit) {
+          _error = '${context.tr(_error ?? '')} ${context.tr('Your request was saved. Tap Send again to send the remaining files.')}';
         }
       });
     }
@@ -708,7 +772,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final titles = ["The senior's condition", 'The representative', 'Check and send'];
+    final titles = ["The senior's condition", 'The representative', 'Check the details', 'Send the documents'];
     return PopScope(
       canPop: _step == 0 && !_sending,
       onPopInvokedWithResult: (didPop, _) {
@@ -719,14 +783,14 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
         onBack: _back,
         children: [
           Text(
-            context.tr('Step {n} of 3', {'n': _step + 1}),
+            context.tr('Step {n} of 4', {'n': _step + 1}),
             style: t.titleMedium!.copyWith(color: PsbcColors.textMuted),
           ),
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(PsbcRadii.pill),
             child: LinearProgressIndicator(
-              value: (_step + 1) / 3,
+              value: (_step + 1) / 4,
               minHeight: 10,
               backgroundColor: PsbcColors.mint,
               color: PsbcColors.primary,
@@ -742,7 +806,8 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
           ...switch (_step) {
             0 => _conditionStep(context),
             1 => _representativeStep(context),
-            _ => _reviewStep(context),
+            2 => _reviewStep(context),
+            _ => _documentsStep(context),
           },
           if (_error != null) ...[
             const SizedBox(height: 14),
@@ -758,7 +823,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
             ),
           ],
           const SizedBox(height: 20),
-          if (_step < 2)
+          if (_step < 3)
             FilledButton.icon(
               onPressed: _next,
               icon: const Icon(Icons.arrow_forward_rounded, size: 26),
@@ -774,7 +839,16 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
                       child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
                     )
                   : const Icon(Icons.send_rounded, size: 26),
-              label: Text(context.tr(_sending ? 'Sending…' : 'Send request')),
+              label: Text(
+                _progress ??
+                    context.tr(
+                      _sending
+                          ? 'Sending…'
+                          : _reference != null
+                          ? 'Send again'
+                          : 'Send request',
+                    ),
+              ),
             ),
           if (_step > 0) ...[
             const SizedBox(height: 12),
@@ -937,15 +1011,44 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
           ],
         ),
       ),
+      const SizedBox(height: 10),
+      Text(context.tr('If something is wrong, tap Back to change it.'), style: t.bodyLarge),
+    ];
+  }
+
+  List<Widget> _documentsStep(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return [
+      Text(
+        context.tr('Take a clear photo of each document, or choose a PDF or Word file.'),
+        style: t.bodyLarge,
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => showRequirementsDialog(context),
+        icon: const Icon(Icons.list_alt_rounded, size: 26),
+        label: Text(context.tr('See the full requirements')),
+      ),
       const SizedBox(height: 14),
+      DocumentsEditor(
+        picked: _picked,
+        sent: widget.fix?.files ?? const [],
+        missing: _missing,
+        enabled: !_sending,
+        onChanged: () => setState(() {
+          _missing = missingRequirements(_picked, widget.fix?.files ?? const []).intersection(_missing);
+        }),
+      ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
         value: _confirmed,
-        onChanged: (v) => setState(() {
-          _confirmed = v ?? false;
-          _errors.remove('confirmed');
-        }),
+        onChanged: _sending
+            ? null
+            : (v) => setState(() {
+                _confirmed = v ?? false;
+                _errors.remove('confirmed');
+              }),
         title: Text(
           context.tr('I confirm that this information is true and that I chose this person myself.'),
           style: t.bodyLarge,
@@ -1150,6 +1253,29 @@ class ProxyStatusScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (code == 'STAGE:AWAITING_DOCUMENTS') ...[
+                const SizedBox(height: 18),
+                Text(context.tr('Bring these to the OSCA office'), style: t.titleMedium),
+                const SizedBox(height: 10),
+                const RequirementsList(bring: true),
+              ],
+              if (r.source == 'APP' && r.status != 'VERIFIED') ...[
+                const SizedBox(height: 18),
+                Text(context.tr('Documents you sent'), style: t.titleMedium),
+                const SizedBox(height: 10),
+                SentDocumentsSummary(files: r.files),
+                if (r.status == 'FOR_REVIEW')
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final sent = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(builder: (_) => ProxyAddDocumentsScreen(login: login, sent: r.files)),
+                      );
+                      if (sent == true) ref.invalidate(proxyStatusProvider(login));
+                    },
+                    icon: const Icon(Icons.cloud_upload_outlined, size: 26),
+                    label: Text(context.tr('Send documents')),
+                  ),
+              ],
               const SizedBox(height: 18),
               Text(context.tr('Timeline'), style: t.titleMedium),
               const SizedBox(height: 10),

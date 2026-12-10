@@ -478,10 +478,6 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.ceb: 'Ablihi ang hangyo aron makita ang hinungdan. Mahimo kang moadto sa opisina sa OSCA alang sa tabang.',
     AppLanguage.fil: 'Buksan ang kahilingan para makita ang dahilan. Maaari kang pumunta sa opisina ng OSCA para sa tulong.',
   },
-  'Your representative must bring the documents to the OSCA office.': {
-    AppLanguage.ceb: 'Kinahanglan dad-on sa imong representante ang mga dokumento sa opisina sa OSCA.',
-    AppLanguage.fil: 'Kailangang dalhin ng iyong kinatawan ang mga dokumento sa opisina ng OSCA.',
-  },
   'Please wait while OSCA checks the documents.': {
     AppLanguage.ceb: 'Palihug hulat samtang gisusi sa OSCA ang mga dokumento.',
     AppLanguage.fil: 'Pakihintay habang sinusuri ng OSCA ang mga dokumento.',
@@ -548,39 +544,11 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.ceb: 'Usa lang ka representante ang mahimo nimo.',
     AppLanguage.fil: 'Isa lang ang maaari mong maging kinatawan.',
   },
-  'What your representative will bring to OSCA': {
-    AppLanguage.ceb: 'Unsay dad-on sa imong representante sa OSCA',
-    AppLanguage.fil: 'Ano ang dadalhin ng iyong kinatawan sa OSCA',
-  },
-  'Your OSCA Senior ID card': {AppLanguage.ceb: 'Imong OSCA Senior ID card', AppLanguage.fil: 'Ang iyong OSCA Senior ID card'},
-  "The representative's valid government ID": {
-    AppLanguage.ceb: 'Balido nga government ID sa representante',
-    AppLanguage.fil: 'Balidong government ID ng kinatawan',
-  },
-  'An authorization letter signed or thumbmarked by you': {
-    AppLanguage.ceb: 'Authorization letter nga imong gipirmahan o gi-thumbmark',
-    AppLanguage.fil: 'Authorization letter na pinirmahan o may thumbmark mo',
-  },
-  'A recent photo of you and the representative together': {
-    AppLanguage.ceb: 'Bag-ong litrato nimo ug sa representante nga magkauban',
-    AppLanguage.fil: 'Bagong larawan mo at ng kinatawan nang magkasama',
-  },
-  'A medical certificate, if you are bedridden or ill': {
-    AppLanguage.ceb: 'Medical certificate, kung naghigda ka na lang o masakiton',
-    AppLanguage.fil: 'Medical certificate, kung nakaratay ka o may sakit',
-  },
-  'It takes about 3 minutes': {AppLanguage.ceb: 'Mga 3 ka minuto lang', AppLanguage.fil: 'Mga 3 minuto lang'},
-  'You will answer 3 short steps. OSCA staff will review your request.': {
-    AppLanguage.ceb: 'Motubag ka og 3 ka mubong lakang. Susihon sa kawani sa OSCA ang imong hangyo.',
-    AppLanguage.fil: 'Sasagutin mo ang 3 maikling hakbang. Susuriin ng kawani ng OSCA ang iyong kahilingan.',
-  },
   'Start': {AppLanguage.ceb: 'Sugdi', AppLanguage.fil: 'Simulan'},
   // Form
   'Fix your request': {AppLanguage.ceb: 'Ayoha ang imong hangyo', AppLanguage.fil: 'Ayusin ang iyong kahilingan'},
-  'Step {n} of 3': {AppLanguage.ceb: 'Lakang {n} sa 3', AppLanguage.fil: 'Hakbang {n} sa 3'},
   "The senior's condition": {AppLanguage.ceb: 'Kahimtang sa senior', AppLanguage.fil: 'Kalagayan ng senior'},
   'The representative': {AppLanguage.ceb: 'Ang representante', AppLanguage.fil: 'Ang kinatawan'},
-  'Check and send': {AppLanguage.ceb: 'Susiha ug ipadala', AppLanguage.fil: 'Suriin at ipadala'},
   'Next': {AppLanguage.ceb: 'Sunod', AppLanguage.fil: 'Susunod'},
   'Send request': {AppLanguage.ceb: 'Ipadala ang hangyo', AppLanguage.fil: 'Ipadala ang kahilingan'},
   'Sending…': {AppLanguage.ceb: 'Gipadala…', AppLanguage.fil: 'Ipinapadala…'},
@@ -694,4 +662,173 @@ const Map<String, Map<AppLanguage, String>> translations = {
   'Sent on': {AppLanguage.ceb: 'Gipadala niadtong', AppLanguage.fil: 'Ipinadala noong'},
   'Try again': {AppLanguage.ceb: 'Sulayi pag-usab', AppLanguage.fil: 'Subukan muli'},
   'Check again': {AppLanguage.ceb: 'Susiha pag-usab', AppLanguage.fil: 'Suriin muli'},
+  // ---------- Senior citizen app: OSCA's requirements and documents ----------
+  // The Cebuano text of the 8 requirements is OSCA's own wording.
+  'Official requirements (Bedridden Representative)': {
+    AppLanguage.ceb: 'Mga opisyal nga requirements (Bedridden Representative)',
+    AppLanguage.fil: 'Mga opisyal na requirements (Bedridden Representative)',
+  },
+  'Medical Certificate or Clinical Abstract': {
+    AppLanguage.ceb: 'Medical Certificate o Clinical Abstract',
+    AppLanguage.fil: 'Medical Certificate o Clinical Abstract',
+  },
+  'Original copy from a licensed doctor (with PRC License Number) or the City Health Office, certifying that the senior citizen is bedridden and cannot travel.':
+      {
+        AppLanguage.ceb:
+            'Original copy gikan sa lisensyadong doktor (naay PRC License Number) o sa City Health Office nga nagpamatuod nga ang senior citizen kay bedridden ug dili makabiyahe.',
+        AppLanguage.fil:
+            'Orihinal na kopya mula sa lisensyadong doktor (may PRC License Number) o sa City Health Office na nagpapatunay na ang senior citizen ay bedridden at hindi makabiyahe.',
+      },
+  'Authorization Letter': {AppLanguage.ceb: 'Authorization Letter', AppLanguage.fil: 'Authorization Letter'},
+  'Signed by the senior citizen, or if they can no longer sign, with a right thumbmark witnessed and signed by the Punong Barangay or the Barangay Senior Citizen President.':
+      {
+        AppLanguage.ceb:
+            'Kinahanglan pirmado sa senior citizen, o kung dili na makapirma, adunay right thumbmark nga gi-witness ug gipirmahan sa Punong Barangay o Barangay Senior Citizen President.',
+        AppLanguage.fil:
+            'Pirmado ng senior citizen, o kung hindi na makapirma, may right thumbmark na sinaksihan at pinirmahan ng Punong Barangay o ng Barangay Senior Citizen President.',
+      },
+  'Whole-body picture of the senior citizen': {
+    AppLanguage.ceb: 'Whole-body picture sa senior citizen',
+    AppLanguage.fil: 'Whole-body picture ng senior citizen',
+  },
+  'A recent photo showing the senior citizen lying down or in bed (printed on bond paper).': {
+    AppLanguage.ceb: 'Bag-ong litrato nga nagpakita nga naghigda o naa sa katre ang senior citizen (i-print sa bond paper).',
+    AppLanguage.fil: 'Bagong larawan na nagpapakitang nakahiga o nasa kama ang senior citizen (naka-print sa bond paper).',
+  },
+  'Proof of Life picture': {AppLanguage.ceb: 'Proof of Life picture', AppLanguage.fil: 'Proof of Life picture'},
+  'A recent photo of the bedridden senior citizen and the representative together, holding the authorization letter and a current calendar or newspaper.':
+      {
+        AppLanguage.ceb:
+            'Bag-ong litrato sa bedridden nga senior citizen ug sa representative nga magkauban samtang nagkupot sa authorization letter ug bag-ong kalendaryo o dyaryo.',
+        AppLanguage.fil:
+            'Bagong larawan ng bedridden na senior citizen at ng kinatawan na magkasama habang hawak ang authorization letter at bagong kalendaryo o diyaryo.',
+      },
+  "Senior citizen's OSCA ID": {AppLanguage.ceb: 'OSCA ID sa senior citizen', AppLanguage.fil: 'OSCA ID ng senior citizen'},
+  'Original and 2–3 photocopies (with 3 specimen signatures or thumbmarks of the senior beside the photocopy).': {
+    AppLanguage.ceb: 'Original ug 2–3 ka photocopies (naay 3 ka specimen signatures o thumbmarks sa senior sa kilid sa photocopy).',
+    AppLanguage.fil: 'Orihinal at 2–3 photocopy (may 3 specimen signature o thumbmark ng senior sa gilid ng photocopy).',
+  },
+  "Representative's government-issued valid ID": {
+    AppLanguage.ceb: 'Government-issued Valid ID sa representative',
+    AppLanguage.fil: 'Government-issued Valid ID ng kinatawan',
+  },
+  'Original and 2–3 photocopies (with 3 specimen signatures of the representative beside the photocopy).': {
+    AppLanguage.ceb: 'Original ug 2–3 ka photocopies (naay 3 ka specimen signatures sa representative sa kilid sa photocopy).',
+    AppLanguage.fil: 'Orihinal at 2–3 photocopy (may 3 specimen signature ng kinatawan sa gilid ng photocopy).',
+  },
+  'Proof of Relationship': {AppLanguage.ceb: 'Proof of Relationship', AppLanguage.fil: 'Proof of Relationship'},
+  'Photocopy of the PSA Birth Certificate (if child or grandchild) or Marriage Certificate (if spouse) to prove that the representative is a relative.':
+      {
+        AppLanguage.ceb:
+            'Photocopy sa PSA Birth Certificate (kung anak/apo) o Marriage Certificate (kung kapikas) aron mapamatud-an nga paryente ang representative.',
+        AppLanguage.fil:
+            'Photocopy ng PSA Birth Certificate (kung anak/apo) o Marriage Certificate (kung asawa) para mapatunayang kamag-anak ang kinatawan.',
+      },
+  'Barangay Certification (if required)': {
+    AppLanguage.ceb: 'Barangay Certification (kung gikinahanglan)',
+    AppLanguage.fil: 'Barangay Certification (kung kailangan)',
+  },
+  'A certification from the barangay that the senior is a resident and is truly bedridden in that place.': {
+    AppLanguage.ceb: 'Sertipikasyon gikan sa barangay nga nagpamatuod nga residente ang senior ug tinuod nga bedridden siya sa maong lugar.',
+    AppLanguage.fil: 'Sertipikasyon mula sa barangay na nagpapatunay na residente ang senior at talagang bedridden siya sa lugar na iyon.',
+  },
+  // Intro and steps
+  'Prepare these first. In step 4 you send a photo of each one; the originals are brought to OSCA later.': {
+    AppLanguage.ceb: 'Andama kini una. Sa lakang 4 magpadala ka og litrato sa matag usa; ang mga original dad-on sa OSCA unya.',
+    AppLanguage.fil: 'Ihanda muna ang mga ito. Sa hakbang 4 magpapadala ka ng larawan ng bawat isa; dadalhin sa OSCA ang mga orihinal mamaya.',
+  },
+  'See the full requirements': {AppLanguage.ceb: 'Tan-awa ang tibuok requirements', AppLanguage.fil: 'Tingnan ang buong requirements'},
+  '4 short steps': {AppLanguage.ceb: '4 ka mubong lakang', AppLanguage.fil: '4 na maikling hakbang'},
+  'The senior, the representative, a check of the details, then the documents. OSCA staff will review your request.': {
+    AppLanguage.ceb: 'Ang senior, ang representante, pagsusi sa detalye, unya ang mga dokumento. Susihon sa kawani sa OSCA ang imong hangyo.',
+    AppLanguage.fil: 'Ang senior, ang kinatawan, pagsuri ng detalye, at ang mga dokumento. Susuriin ng kawani ng OSCA ang iyong kahilingan.',
+  },
+  'Step {n} of 4': {AppLanguage.ceb: 'Lakang {n} sa 4', AppLanguage.fil: 'Hakbang {n} sa 4'},
+  'Check the details': {AppLanguage.ceb: 'Susiha ang mga detalye', AppLanguage.fil: 'Suriin ang mga detalye'},
+  'Send the documents': {AppLanguage.ceb: 'Ipadala ang mga dokumento', AppLanguage.fil: 'Ipadala ang mga dokumento'},
+  'If something is wrong, tap Back to change it.': {
+    AppLanguage.ceb: 'Kung naay sayop, pinduta ang Balik aron usbon.',
+    AppLanguage.fil: 'Kung may mali, pindutin ang Bumalik para baguhin.',
+  },
+  'Send again': {AppLanguage.ceb: 'Ipadala pag-usab', AppLanguage.fil: 'Ipadala muli'},
+  // Documents
+  'Take a clear photo of each document, or choose a PDF or Word file.': {
+    AppLanguage.ceb: 'Kuhai og klaro nga litrato ang matag dokumento, o pilia ang PDF o Word nga file.',
+    AppLanguage.fil: 'Kumuha ng malinaw na larawan ng bawat dokumento, o pumili ng PDF o Word na file.',
+  },
+  'Take photo': {AppLanguage.ceb: 'Kuha og litrato', AppLanguage.fil: 'Kumuha ng larawan'},
+  'Choose file': {AppLanguage.ceb: 'Pili og file', AppLanguage.fil: 'Pumili ng file'},
+  'Remove': {AppLanguage.ceb: 'Tangtangon', AppLanguage.fil: 'Alisin'},
+  'Ready to send': {AppLanguage.ceb: 'Andam na ipadala', AppLanguage.fil: 'Handa nang ipadala'},
+  'Only if OSCA asks for it.': {AppLanguage.ceb: 'Kung pangayoon lang sa OSCA.', AppLanguage.fil: 'Kung hihingin lang ng OSCA.'},
+  'Please add this document.': {AppLanguage.ceb: 'Palihug idugang kini nga dokumento.', AppLanguage.fil: 'Pakidagdag ang dokumentong ito.'},
+  'Please add a photo or file for every required document.': {
+    AppLanguage.ceb: 'Palihug idugang ang litrato o file sa matag kinahanglanon nga dokumento.',
+    AppLanguage.fil: 'Pakidagdag ang larawan o file ng bawat kailangang dokumento.',
+  },
+  'This file is too large. The limit is 5 MB.': {
+    AppLanguage.ceb: 'Dako kaayo kini nga file. Ang limit kay 5 MB.',
+    AppLanguage.fil: 'Masyadong malaki ang file na ito. Ang limit ay 5 MB.',
+  },
+  'The photo or file could not be opened. Please try again.': {
+    AppLanguage.ceb: 'Dili maablihan ang litrato o file. Palihug sulayi pag-usab.',
+    AppLanguage.fil: 'Hindi mabuksan ang larawan o file. Pakisubukan muli.',
+  },
+  'Sending {done} of {total}…': {AppLanguage.ceb: 'Gipadala ang {done} sa {total}…', AppLanguage.fil: 'Ipinapadala ang {done} sa {total}…'},
+  'Your request was saved. Tap Send again to send the remaining files.': {
+    AppLanguage.ceb: 'Natipig na ang imong hangyo. Pinduta ang Ipadala pag-usab aron ipadala ang nabilin nga mga file.',
+    AppLanguage.fil: 'Na-save na ang iyong kahilingan. Pindutin ang Ipadala muli para maipadala ang natitirang mga file.',
+  },
+  'Accepted by OSCA': {AppLanguage.ceb: 'Gidawat sa OSCA', AppLanguage.fil: 'Tinanggap ng OSCA'},
+  'Sent: waiting for OSCA': {AppLanguage.ceb: 'Napadala: naghulat sa OSCA', AppLanguage.fil: 'Naipadala: hinihintay ang OSCA'},
+  'Not accepted: please send a new one': {
+    AppLanguage.ceb: 'Wala gidawat: palihug padala og bag-o',
+    AppLanguage.fil: 'Hindi tinanggap: pakipadala ng bago',
+  },
+  'Not sent yet': {AppLanguage.ceb: 'Wala pa napadala', AppLanguage.fil: 'Hindi pa naipapadala'},
+  'Documents you sent': {AppLanguage.ceb: 'Mga dokumento nga imong gipadala', AppLanguage.fil: 'Mga dokumentong ipinadala mo'},
+  'Send documents': {AppLanguage.ceb: 'Ipadala ang mga dokumento', AppLanguage.fil: 'Ipadala ang mga dokumento'},
+  'Send {n} file(s)': {AppLanguage.ceb: 'Ipadala ang {n} ka file', AppLanguage.fil: 'Ipadala ang {n} file'},
+  'Your documents were sent.': {AppLanguage.ceb: 'Napadala na ang imong mga dokumento.', AppLanguage.fil: 'Naipadala na ang iyong mga dokumento.'},
+  // After approval
+  'Bring these to the OSCA office': {AppLanguage.ceb: 'Dad-a kini sa opisina sa OSCA', AppLanguage.fil: 'Dalhin ito sa opisina ng OSCA'},
+  'Bring the originals': {AppLanguage.ceb: 'Dad-a ang mga original', AppLanguage.fil: 'Dalhin ang mga orihinal'},
+  'The photos you sent were only for checking. Your representative must bring the original documents and photocopies to the OSCA office.': {
+    AppLanguage.ceb:
+        'Ang mga litrato nga imong gipadala alang lang sa pagsusi. Kinahanglan dad-on sa imong representante ang mga original nga dokumento ug photocopies sa opisina sa OSCA.',
+    AppLanguage.fil:
+        'Ang mga larawang ipinadala mo ay para lang sa pagsusuri. Kailangang dalhin ng iyong kinatawan ang mga orihinal na dokumento at photocopy sa opisina ng OSCA.',
+  },
+  'OSCA checked your documents. Your representative must now bring the originals and photocopies to the OSCA office.': {
+    AppLanguage.ceb:
+        'Gisusi na sa OSCA ang imong mga dokumento. Kinahanglan na dad-on sa imong representante ang mga original ug photocopies sa opisina sa OSCA.',
+    AppLanguage.fil:
+        'Nasuri na ng OSCA ang iyong mga dokumento. Kailangan nang dalhin ng iyong kinatawan ang mga orihinal at photocopy sa opisina ng OSCA.',
+  },
+  'See what to bring': {AppLanguage.ceb: 'Tan-awa kung unsay dad-on', AppLanguage.fil: 'Tingnan kung ano ang dadalhin'},
+  'OK, I understand': {AppLanguage.ceb: 'Sige, nasabtan nako', AppLanguage.fil: 'Sige, naiintindihan ko'},
+  // Server messages about files
+  'The file is too large. The limit is 5 MB.': {
+    AppLanguage.ceb: 'Dako kaayo ang file. Ang limit kay 5 MB.',
+    AppLanguage.fil: 'Masyadong malaki ang file. Ang limit ay 5 MB.',
+  },
+  'Send a photo (JPG or PNG), a PDF or a Word document.': {
+    AppLanguage.ceb: 'Padala og litrato (JPG o PNG), PDF o Word nga dokumento.',
+    AppLanguage.fil: 'Magpadala ng larawan (JPG o PNG), PDF o Word na dokumento.',
+  },
+  'This requirement already has 3 files. Remove one before adding another.': {
+    AppLanguage.ceb: 'Naay 3 na ka file kini nga requirement. Tangtangi ang usa una modugang.',
+    AppLanguage.fil: 'May 3 file na ang requirement na ito. Mag-alis muna ng isa bago magdagdag.',
+  },
+  'There is no open request to add documents to.': {
+    AppLanguage.ceb: 'Walay bukas nga hangyo nga madugangan og dokumento.',
+    AppLanguage.fil: 'Walang bukas na kahilingan na madadagdagan ng dokumento.',
+  },
+  'You have uploaded the most files allowed today. Please try again tomorrow, or visit the OSCA office.': {
+    AppLanguage.ceb: 'Naabot na nimo ang kinadaghanang file karong adlawa. Palihug sulayi ugma, o adto sa opisina sa OSCA.',
+    AppLanguage.fil: 'Naabot mo na ang pinakamaraming file ngayong araw. Pakisubukan bukas, o pumunta sa opisina ng OSCA.',
+  },
+  // Dashboard: Proxy & Bedridden tabs
+  'Online requests': {AppLanguage.ceb: 'Mga hangyo online', AppLanguage.fil: 'Mga kahilingan online'},
+  'Registered representatives': {AppLanguage.ceb: 'Mga narehistrong representante', AppLanguage.fil: 'Mga rehistradong kinatawan'},
 };

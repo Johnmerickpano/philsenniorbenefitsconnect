@@ -90,6 +90,13 @@ func (it *integration) cleanup() {
 				r.Status, r.UpdatedAt, id).WithContext(c).Exec()
 		}
 		_ = it.session.Query(`DELETE FROM proxy_request_events WHERE request_id = ?`, id).WithContext(c).Exec()
+		if files, err := it.h.requestFiles(c, id); err == nil {
+			for _, f := range files {
+				fid, _ := gocql.ParseUUID(f.FileID)
+				_ = it.session.Query(`DELETE FROM proxy_file_chunks WHERE file_id = ?`, fid).WithContext(c).Exec()
+			}
+		}
+		_ = it.session.Query(`DELETE FROM proxy_request_files WHERE request_id = ?`, id).WithContext(c).Exec()
 		_ = it.session.Query(`DELETE FROM proxy_requests_by_id WHERE request_id = ?`, id).WithContext(c).Exec()
 	}
 	for _, b := range it.seniors {
@@ -135,7 +142,7 @@ func walkIn(name, idNumber string) map[string]any {
 		"id_number": idNumber, "beneficiary_condition": "SEVERELY_ILL", "home_visit": true,
 		"doc_letter": DocVerified, "doc_id": DocVerified, "doc_med": DocNotRequired,
 		"doc_osca_id": DocVerified, "doc_relationship": DocVerified, "doc_life": DocVerified,
-		"doc_photo": DocVerified, "proof_of_life_date": time.Now().UTC().Format("2006-01-02")}
+		"doc_photo": DocVerified, "doc_body_photo": DocVerified, "proof_of_life_date": time.Now().UTC().Format("2006-01-02")}
 }
 
 // TestRegisterDocumentsAndLimitIntegration: documents are stored, one
@@ -245,6 +252,10 @@ func TestOnlineRequestFlowIntegration(t *testing.T) {
 	if _, err := it.h.ResubmitFromApp(it.ctx, b, input, "127.0.0.1"); err != nil {
 		t.Fatalf("resubmit: %v", err)
 	}
+	if rec := decide(RequestVerified, ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "DOCUMENTS") {
+		t.Fatalf("verify without documents must be refused: %d %s", rec.Code, rec.Body.String())
+	}
+	it.uploadAndAccept(b, r.RequestID)
 	if rec := decide(RequestVerified, ""); rec.Code != http.StatusOK {
 		t.Fatalf("verify: %d %s", rec.Code, rec.Body.String())
 	}
@@ -265,5 +276,54 @@ func TestOnlineRequestFlowIntegration(t *testing.T) {
 	}
 	if n, _ := it.h.ActiveCount(it.ctx, b.BeneficiaryID); n != 1 {
 		t.Fatalf("verified request should register the representative, active = %d", n)
+	}
+}
+
+// uploadAndAccept uploads one file for every required document from the app,
+// checks a large file comes back whole, and accepts each file as staff.
+func (it *integration) uploadAndAccept(b *schema.Beneficiary, requestID string) {
+	it.t.Helper()
+	big := append([]byte("%PDF-1.7\n"), make([]byte, 600<<10)...) // 3 chunks
+	var rule *RuleError
+	if _, err := it.h.UploadFromApp(it.ctx, b, "doc_med", "x.exe", []byte("MZ\x90"), "127.0.0.1"); !errors.As(err, &rule) ||
+		rule.Reason != "FILE_TYPE" {
+		it.t.Fatalf("an executable must be refused: %v", err)
+	}
+	wrong, err := it.h.UploadFromApp(it.ctx, b, "doc_med", "blurred.jpg", []byte("\xFF\xD8\xFFblurred"), "127.0.0.1")
+	if err != nil {
+		it.t.Fatalf("upload: %v", err)
+	}
+	if err := it.h.RemoveFromApp(it.ctx, b, wrong.FileID, "127.0.0.1"); err != nil {
+		it.t.Fatalf("remove: %v", err)
+	}
+	for _, req := range Requirements {
+		if !req.Required {
+			continue
+		}
+		f, err := it.h.UploadFromApp(it.ctx, b, req.Key, req.Key+".pdf", big, "127.0.0.1")
+		if err != nil {
+			it.t.Fatalf("upload %s: %v", req.Key, err)
+		}
+		rec := it.do(it.h.FileHandler, http.MethodGet, "/", nil, map[string]string{"id": requestID, "file": f.FileID})
+		if rec.Code != http.StatusOK || rec.Body.Len() != len(big) || rec.Header().Get("Content-Type") != "application/pdf" {
+			it.t.Fatalf("download %s: %d, %d bytes", req.Key, rec.Code, rec.Body.Len())
+		}
+		if rec := it.do(it.h.ReviewFile, http.MethodPost, "/", map[string]string{"review": FileRejected},
+			map[string]string{"id": requestID, "file": f.FileID}); rec.Code != http.StatusUnprocessableEntity {
+			it.t.Fatalf("reject without a note: %d %s", rec.Code, rec.Body.String())
+		}
+		if rec := it.do(it.h.ReviewFile, http.MethodPost, "/", map[string]string{"review": FileAccepted},
+			map[string]string{"id": requestID, "file": f.FileID}); rec.Code != http.StatusOK {
+			it.t.Fatalf("accept %s: %d %s", req.Key, rec.Code, rec.Body.String())
+		}
+	}
+	_, request, err := it.h.SeniorStatus(it.ctx, b)
+	if err != nil || len(request.Files) != 7 {
+		it.t.Fatalf("app should list 7 files: %v", err)
+	}
+	for _, f := range request.Files {
+		if f.ReviewedByName != "" {
+			it.t.Fatalf("staff names must not reach the app: %+v", f)
+		}
 	}
 }

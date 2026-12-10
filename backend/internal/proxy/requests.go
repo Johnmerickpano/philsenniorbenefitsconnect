@@ -402,8 +402,17 @@ func (h *Handler) requestChecks(ctx context.Context, r *Request, b *schema.Benef
 	if err != nil {
 		return nil, err
 	}
-	return EvaluateChecks(CheckInput{RecordStatus: b.RecordStatus, ActiveReps: active, Relationship: r.Relationship,
-		OtherSeniors: covered, Duplicates: duplicatesOf(r, open)}), nil
+	checks := EvaluateChecks(CheckInput{RecordStatus: b.RecordStatus, ActiveReps: active, Relationship: r.Relationship,
+		OtherSeniors: covered, Duplicates: duplicatesOf(r, open)})
+	if r.Source == SourceApp {
+		id, _ := gocql.ParseUUID(r.RequestID)
+		files, err := h.requestFiles(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		checks = append(checks, DocumentCheck(files))
+	}
+	return checks, nil
 }
 
 // ---------- Staff endpoints ----------
@@ -568,6 +577,11 @@ func (h *Handler) RequestDetails(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "could not load the timeline")
 		return
 	}
+	files, err := h.requestFiles(r.Context(), id)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not load the files")
+		return
+	}
 	var representative map[string]any
 	if rid := uuidOrNil(req.RepID); rid != nil {
 		if d, _, err := h.loadDetails(r.Context(), bid, *rid); err == nil {
@@ -585,7 +599,7 @@ func (h *Handler) RequestDetails(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"request": req, "senior": senior, "record_status": b.RecordStatus, "checks": checks,
 		"can_decide": CanDecide(req.Status), "can_verify": CanDecide(req.Status) && !Blocked(checks),
-		"timeline": timeline, "representative": representative,
+		"timeline": timeline, "representative": representative, "files": files, "requirements": Requirements,
 	})
 }
 
@@ -598,7 +612,7 @@ func defaultDocs(condition string) registerRequest {
 		med = DocNotRequired
 	}
 	return registerRequest{DocLetter: DocMissing, DocID: DocMissing, DocMed: med, DocOSCAID: DocMissing,
-		DocRel: DocMissing, DocLife: DocMissing, DocPhoto: DocMissing}
+		DocRel: DocMissing, DocPhoto: DocMissing, DocBodyPhoto: DocMissing, DocBarangay: DocNotRequired}
 }
 
 // Decide handles POST /api/v1/proxy-requests/{id}/decision
@@ -922,6 +936,8 @@ type PublicRequest struct {
 	UpdatedAt        time.Time  `json:"updated_at"`
 	DecidedAt        *time.Time `json:"decided_at"`
 	Timeline         []Event    `json:"timeline"`
+	// Files are the uploaded documents (names and reviews only, never the bytes).
+	Files []File `json:"files"`
 }
 
 // SeniorStatus returns the card and the latest request with its timeline.
@@ -946,12 +962,19 @@ func (h *Handler) SeniorStatus(ctx context.Context, b *schema.Beneficiary) (*Sen
 	if latest.Status == RequestIncomplete {
 		mobile = latest.RepMobile
 	}
+	files, err := h.requestFiles(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := range files {
+		files[i].ReviewedByName = "" // staff names stay internal
+	}
 	return view, &PublicRequest{
 		ReferenceNo: latest.ReferenceNo, Source: latest.Source, Status: latest.Status, Condition: latest.Condition,
 		ConditionDetails: latest.ConditionDetails, HomeVisit: latest.HomeVisit, RepName: latest.RepName,
 		Relationship: latest.Relationship, RepMobile: mobile, IDType: latest.IDType, IDLast4: latest.IDLast4,
 		StaffNote: latest.StaffNote, SubmittedAt: latest.SubmittedAt, UpdatedAt: latest.UpdatedAt,
-		DecidedAt: latest.DecidedAt, Timeline: events,
+		DecidedAt: latest.DecidedAt, Timeline: events, Files: files,
 	}, nil
 }
 

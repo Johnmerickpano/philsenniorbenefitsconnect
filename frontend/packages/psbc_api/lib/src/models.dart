@@ -197,6 +197,8 @@ class ProxyEntry {
 
   /// Photo of the senior and representative together (added last; null on older rows).
   String? get docPhoto => _s(json['doc_photo']);
+  String? get docBodyPhoto => _s(json['doc_body_photo']);
+  String? get docBarangay => _s(json['doc_barangay']);
   bool get letterIsSpa => _b(json['letter_is_spa']);
 
   /// AWAITING_DOCUMENTS | DOCUMENTS_CHECKING | ACTIVE | REVOKED
@@ -298,7 +300,9 @@ class ProxyRequestDetail {
       canDecide = _b(json['can_decide']),
       canVerify = _b(json['can_verify']),
       timeline = _list(json['timeline']).map(ProxyEvent.new).toList(),
-      representativeStage = (json['representative'] as Map?)?['stage'] as String?;
+      representativeStage = (json['representative'] as Map?)?['stage'] as String?,
+      files = _list(json['files']).map(ProxyFile.new).toList(),
+      requirements = _list(json['requirements']).map(ProxyRequirement.new).toList();
   final ProxyRequest request;
   final RecordSummary senior;
   final String recordStatus;
@@ -309,6 +313,12 @@ class ProxyRequestDetail {
 
   /// The registered representative's stage once the request was verified.
   final String? representativeStage;
+
+  /// Documents uploaded from the app (online requests only).
+  final List<ProxyFile> files;
+
+  /// OSCA's 8 requirements, in order.
+  final List<ProxyRequirement> requirements;
 }
 
 /// The senior app's representative card (from the lookup or the status call).
@@ -356,6 +366,7 @@ class SeniorProxyRequest {
   DateTime? get updatedAt => _dt(json['updated_at']);
   DateTime? get decidedAt => _dt(json['decided_at']);
   List<ProxyEvent> get timeline => _list(json['timeline']).map(ProxyEvent.new).toList();
+  List<ProxyFile> get files => _list(json['files']).map(ProxyFile.new).toList();
 }
 
 class ProxyStatus {
@@ -536,4 +547,34 @@ class RestoreResult {
   int get invalid => _i(json['invalid']);
   DateTime? get backupCreatedAt => _dt(json['backup_created_at']);
   List<String> get problems => (json['problems'] as List? ?? []).map((e) => '$e').toList();
+}
+
+/// One of OSCA's 8 requirements for a representative.
+class ProxyRequirement {
+  ProxyRequirement(this.json);
+  final Json json;
+  String get key => json['key'] as String? ?? '';
+  String get label => json['label'] as String? ?? '';
+  bool get required => _b(json['required']);
+}
+
+/// A document uploaded with an online request (never its bytes).
+class ProxyFile {
+  ProxyFile(this.json);
+  final Json json;
+  String get id => json['file_id'] as String? ?? '';
+
+  /// Which requirement: doc_med, doc_letter, doc_body_photo, doc_photo,
+  /// doc_osca_id, doc_id, doc_relationship or doc_barangay.
+  String get docKey => json['doc_key'] as String? ?? '';
+  String get fileName => json['file_name'] as String? ?? '';
+  String get contentType => json['content_type'] as String? ?? '';
+  int get size => (json['size_bytes'] as num?)?.toInt() ?? 0;
+
+  /// UPLOADED (waiting for staff) | ACCEPTED | REJECTED.
+  String get review => json['review'] as String? ?? '';
+  String get reviewNote => json['review_note'] as String? ?? '';
+  String get reviewedByName => json['reviewed_by_name'] as String? ?? '';
+  DateTime? get uploadedAt => _dt(json['uploaded_at']);
+  bool get isImage => contentType.startsWith('image/');
 }

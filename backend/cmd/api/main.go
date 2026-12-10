@@ -233,6 +233,8 @@ func main() {
 	mux.Handle("GET /api/v1/proxy-requests/counts", staffOnly(proxyHandler.CountsHandler))
 	mux.Handle("GET /api/v1/proxy-requests/{id}", recordsOfficer(proxyHandler.RequestDetails))
 	mux.Handle("POST /api/v1/proxy-requests/{id}/decision", recordsOfficer(proxyHandler.Decide))
+	mux.Handle("GET /api/v1/proxy-requests/{id}/files/{file}", recordsOfficer(proxyHandler.FileHandler))
+	mux.Handle("POST /api/v1/proxy-requests/{id}/files/{file}/review", recordsOfficer(proxyHandler.ReviewFile))
 
 	// Payout schedules (feed the senior citizen app once published).
 	mux.Handle("GET /api/v1/payouts", staffOnly(payoutHandler.List))
@@ -285,6 +287,8 @@ func main() {
 	mux.HandleFunc("POST /api/v1/public/proxy-requests", publicHandler.ProxySubmit)
 	mux.HandleFunc("POST /api/v1/public/proxy-requests/status", publicHandler.ProxyStatus)
 	mux.HandleFunc("POST /api/v1/public/proxy-requests/resubmit", publicHandler.ProxyResubmit)
+	mux.HandleFunc("POST /api/v1/public/proxy-requests/files", publicHandler.ProxyUpload)
+	mux.HandleFunc("POST /api/v1/public/proxy-requests/files/remove", publicHandler.ProxyRemoveFile)
 	mux.HandleFunc("GET /api/v1/public/health", public.Health)
 	mux.Handle("GET /api/v1/public/login-stats", dashboard.NewLoginStats(dashboardHandler, cfg.LoginStatsPublic))
 

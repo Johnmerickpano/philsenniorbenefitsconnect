@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,13 +15,19 @@ import 'package:psbc_ui/psbc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The app under test with a fake lookup API and in-memory preferences.
-Future<Widget> host(Widget child, {LookupApi? api, AppLanguage language = AppLanguage.en}) async {
+Future<Widget> host(
+  Widget child, {
+  LookupApi? api,
+  AppLanguage language = AppLanguage.en,
+  List<Override> overrides = const [],
+}) async {
   SharedPreferences.setMockInitialValues({'language': language.code});
   final prefs = await SharedPreferences.getInstance();
   return ProviderScope(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       if (api != null) lookupApiProvider.overrideWithValue(api),
+      ...overrides,
     ],
     retry: (_, _) => null,
     child: Consumer(

@@ -11,7 +11,6 @@ import 'pages/login_page.dart';
 import 'pages/payouts_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/proxy_page.dart';
-import 'pages/proxy_requests_page.dart';
 import 'pages/records_page.dart';
 import 'pages/review_page.dart';
 import 'pages/security_page.dart';
@@ -71,10 +70,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/', pageBuilder: (_, _) => page(const DashboardPage())),
           GoRoute(path: '/records', pageBuilder: (_, _) => page(const RecordsPage())),
           GoRoute(path: '/review', pageBuilder: (_, _) => page(const ReviewPage())),
-          GoRoute(path: '/proxies', pageBuilder: (_, _) => page(const ProxyPage())),
+          GoRoute(
+            path: '/proxies',
+            pageBuilder: (_, state) => page(
+              ProxyPage(tab: state.uri.queryParameters['tab'], openId: state.uri.queryParameters['id']),
+            ),
+          ),
+          // Older links (the bell, bookmarks) open the requests tab.
           GoRoute(
             path: '/proxy-requests',
-            pageBuilder: (_, state) => page(ProxyRequestsPage(openId: state.uri.queryParameters['id'])),
+            redirect: (_, state) {
+              final id = state.uri.queryParameters['id'];
+              return '/proxies?tab=requests${id == null ? '' : '&id=$id'}';
+            },
           ),
           GoRoute(path: '/batch', pageBuilder: (_, _) => page(const BatchPage())),
           GoRoute(path: '/payouts', pageBuilder: (_, _) => page(const PayoutsPage())),

@@ -355,7 +355,7 @@ func (h *Handler) exportProxies(ctx context.Context, book *excelize.File) (strin
 	}
 	sheet := newSheet(book, "Proxy Registry", []string{"Beneficiary", "OSCA ID", "Barangay", "Condition", "Home Visit",
 		"Representative", "Relationship", "ID (last 4)", "Letter", "ID", "Medical", "OSCA ID copy", "Proof of relationship",
-		"Proof of life", "Photo with senior", "Verification", "Source", "Relationship check"}, true)
+		"Proof of life", "Photo with senior", "Whole-body picture", "Barangay certification", "Verification", "Source", "Relationship check"}, true)
 	for _, e := range entries {
 		homeVisit := ""
 		if e.HomeVisit {
@@ -368,6 +368,7 @@ func (h *Handler) exportProxies(ctx context.Context, book *excelize.File) (strin
 		sheet.add(e.BeneficiaryName, strOr(e.OSCAID, ""), strOr(e.BarangayName, ""), strOr(e.BeneficiaryCondition, ""),
 			homeVisit, e.RepName, strOr(e.Relationship, ""), e.IDMasked, e.DocLetter, e.DocID, e.DocMed,
 			notRecorded(e.DocOSCAID), notRecorded(e.DocRelationship), notRecorded(e.DocLife), notRecorded(e.DocPhoto),
+			notRecorded(e.DocBodyPhoto), notRecorded(e.DocBarangay),
 			e.VerificationStatus, e.Source, check)
 	}
 	_, _ = book.NewSheet("Notice")

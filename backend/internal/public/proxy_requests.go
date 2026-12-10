@@ -3,6 +3,7 @@ package public
 import (
 	"context"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"time"
@@ -153,4 +154,114 @@ func (h *Handler) proxyWrite(w http.ResponseWriter, r *http.Request, resubmit bo
 	}
 	httpx.JSON(w, status, map[string]any{"reference_no": request.ReferenceNo, "status": request.Status,
 		"submitted_at": request.SubmittedAt, "updated_at": request.UpdatedAt})
+}
+
+// FileUploadsPerDay is how many documents one OSCA ID may upload in 24 hours.
+const FileUploadsPerDay = 60
+
+func (h *Handler) uploadKey(oscaID string) string { return "proxyfile:" + h.hashID(oscaID) }
+
+// ProxyUpload handles POST /api/v1/public/proxy-requests/files (multipart:
+// osca_id, birth_date, doc_key, file): one document for the senior's open
+// online request.
+func (h *Handler) ProxyUpload(w http.ResponseWriter, r *http.Request) {
+	if !h.proxiesReady(w) {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, proxy.MaxFileBytes+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		httpx.Error(w, http.StatusRequestEntityTooLarge, "The file is too large. The limit is 5 MB.")
+		return
+	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
+	record, oscaID, ok := h.verifySenior(w, r, r.FormValue("osca_id"), r.FormValue("birth_date"), "PUBLIC_PROXY_UPLOAD")
+	if !ok {
+		return
+	}
+	var sent int64
+	if err := h.session.Query(`SELECT COUNT(*) FROM rate_limit_events WHERE bucket_key = ?`, h.uploadKey(oscaID)).
+		WithContext(r.Context()).Scan(&sent); err != nil {
+		log.Printf("proxy upload rate limit: %v", err)
+		httpx.Error(w, http.StatusServiceUnavailable, "The service is busy. Please try again in a few minutes.")
+		return
+	}
+	if sent >= FileUploadsPerDay {
+		httpx.JSON(w, http.StatusTooManyRequests, map[string]any{
+			"error":  "You have uploaded the most files allowed today. Please try again tomorrow, or visit the OSCA office.",
+			"reason": "DAILY_LIMIT",
+		})
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "Please choose a file.")
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, proxy.MaxFileBytes+1))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "The file could not be read. Please try again.")
+		return
+	}
+	saved, err := h.Proxies.UploadFromApp(r.Context(), record, r.FormValue("doc_key"), header.Filename, data,
+		httpx.ClientIP(r))
+	if h.proxyFileError(w, err) {
+		return
+	}
+	if err := h.session.Query(`INSERT INTO rate_limit_events (bucket_key, event_id) VALUES (?, ?) USING TTL ?`,
+		h.uploadKey(oscaID), gocql.TimeUUID(), int(submitMemory/time.Second)).WithContext(r.Context()).Exec(); err != nil {
+		log.Printf("proxy upload rate limit: %v", err)
+	}
+	httpx.JSON(w, http.StatusCreated, saved)
+}
+
+// ProxyRemoveFile handles POST /api/v1/public/proxy-requests/files/remove
+// {"osca_id", "birth_date", "file_id"}: removes a file OSCA has not accepted.
+func (h *Handler) ProxyRemoveFile(w http.ResponseWriter, r *http.Request) {
+	if !h.proxiesReady(w) {
+		return
+	}
+	var body struct {
+		OSCAID    string `json:"osca_id"`
+		BirthDate string `json:"birth_date"`
+		FileID    string `json:"file_id"`
+	}
+	if err := httpx.Decode(w, r, &body); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "Please try again.")
+		return
+	}
+	record, _, ok := h.verifySenior(w, r, body.OSCAID, body.BirthDate, "PUBLIC_PROXY_REMOVE_FILE")
+	if !ok {
+		return
+	}
+	err := h.Proxies.RemoveFromApp(r.Context(), record, body.FileID, httpx.ClientIP(r))
+	if h.proxyFileError(w, err) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// proxyFileError writes the response for a failed file call; false if err is nil.
+func (h *Handler) proxyFileError(w http.ResponseWriter, err error) bool {
+	var rule *proxy.RuleError
+	switch {
+	case err == nil:
+		return false
+	case errors.As(err, &rule):
+		status := http.StatusConflict
+		if rule.Reason == "FILE_TOO_LARGE" {
+			status = http.StatusRequestEntityTooLarge
+		} else if rule.Reason == "FILE_TYPE" || rule.Reason == "EMPTY_FILE" || rule.Reason == "UNKNOWN_DOCUMENT" {
+			status = http.StatusUnprocessableEntity
+		}
+		httpx.JSON(w, status, map[string]any{"error": rule.Message, "reason": rule.Reason})
+	default:
+		log.Printf("public proxy file: %v", err)
+		httpx.Error(w, http.StatusServiceUnavailable, "The service is busy. Please try again in a few minutes.")
+	}
+	return true
 }
