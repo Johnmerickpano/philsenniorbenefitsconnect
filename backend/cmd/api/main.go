@@ -77,7 +77,7 @@ func main() {
 	staffHandler := auth.NewStaffHandler(authRepository, auditLog)
 	registryHandler := registry.NewHandler(beneficiaryRepository, reviewService, settingsStore, auditLog)
 	reviewHandler := review.NewHandler(reviewService)
-	proxyHandler := proxy.NewHandler(session, beneficiaryRepository, reviewService, auditLog)
+	proxyHandler := proxy.NewHandler(session, beneficiaryRepository, reviewService, auditLog, cfg.JWTAccessSecret)
 	payout.BarangayNameOf = registryHandler.BarangayName
 	payoutHandler := payout.NewHandler(payoutRepository, beneficiaryRepository, auditLog)
 	batchHandler := batch.NewHandler(session, beneficiaryRepository, registryHandler, reviewService,
@@ -87,6 +87,7 @@ func main() {
 	securityHandler := security.NewHandler(auditLog)
 	publicHandler := public.NewHandler(session, beneficiaryRepository, payoutRepository, auditLog,
 		cfg.JWTAccessSecret, cfg.LookupMaxPerOSCAID)
+	publicHandler.Proxies = proxyHandler
 	backupHandler := backup.NewHandler(session, cfg.ScyllaKeyspace, auditLog)
 	dashboardHandler.LastBackup = func(ctx context.Context) (any, error) { return backupHandler.LastBackup(ctx) }
 	notificationHandler := notifications.NewHandler(notifications.Sources{
@@ -127,6 +128,18 @@ func main() {
 			for _, s := range schedules {
 				out = append(out, notifications.PublishedPayout{ID: s.ScheduleID, Title: s.Title, Date: s.PayoutDate,
 					Time: s.PayoutTime, Venue: s.VenueName, PublishedAt: *s.PublishedAt})
+			}
+			return out, nil
+		},
+		ProxyRequests: func(ctx context.Context) ([]notifications.ProxyRequest, error) {
+			requests, err := proxyHandler.ForReview(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]notifications.ProxyRequest, 0, len(requests))
+			for _, p := range requests {
+				out = append(out, notifications.ProxyRequest{ID: p.RequestID, ReferenceNo: p.ReferenceNo,
+					SeniorName: p.BeneficiaryName, Barangay: p.BarangayName, Resubmitted: p.Resubmitted, At: p.UpdatedAt})
 			}
 			return out, nil
 		},
@@ -215,6 +228,12 @@ func main() {
 	mux.Handle("GET /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Details))
 	mux.Handle("PATCH /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Update))
 
+	// Online representative requests from the senior app (staff review).
+	mux.Handle("GET /api/v1/proxy-requests", staffOnly(proxyHandler.ListRequests))
+	mux.Handle("GET /api/v1/proxy-requests/counts", staffOnly(proxyHandler.CountsHandler))
+	mux.Handle("GET /api/v1/proxy-requests/{id}", recordsOfficer(proxyHandler.RequestDetails))
+	mux.Handle("POST /api/v1/proxy-requests/{id}/decision", recordsOfficer(proxyHandler.Decide))
+
 	// Payout schedules (feed the senior citizen app once published).
 	mux.Handle("GET /api/v1/payouts", staffOnly(payoutHandler.List))
 	mux.Handle("POST /api/v1/payouts", staffOnly(payoutHandler.Create))
@@ -262,6 +281,10 @@ func main() {
 
 	// Senior citizen app: public, read-only, rate-limited.
 	mux.HandleFunc("POST /api/v1/public/lookup", publicHandler.Lookup)
+	// Representative requests: OSCA ID + birth date in the body, same lockout as the lookup.
+	mux.HandleFunc("POST /api/v1/public/proxy-requests", publicHandler.ProxySubmit)
+	mux.HandleFunc("POST /api/v1/public/proxy-requests/status", publicHandler.ProxyStatus)
+	mux.HandleFunc("POST /api/v1/public/proxy-requests/resubmit", publicHandler.ProxyResubmit)
 	mux.HandleFunc("GET /api/v1/public/health", public.Health)
 	mux.Handle("GET /api/v1/public/login-stats", dashboard.NewLoginStats(dashboardHandler, cfg.LoginStatsPublic))
 

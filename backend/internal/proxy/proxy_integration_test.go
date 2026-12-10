@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,10 +22,19 @@ import (
 	"github.com/gocql/gocql"
 )
 
-// TestRegisterDocumentsAndLimitIntegration registers representatives against the
-// test keyspace: the extra documents are stored, missing ones keep the proxy
-// Incomplete, and a fourth active representative is refused.
-func TestRegisterDocumentsAndLimitIntegration(t *testing.T) {
+type integration struct {
+	t        *testing.T
+	ctx      context.Context
+	session  *gocql.Session
+	records  *beneficiary.Repository
+	h        *Handler
+	actor    auth.AuthenticatedUser
+	seniors  []*schema.Beneficiary
+	requests []gocql.UUID
+}
+
+func setupIntegration(t *testing.T) *integration {
+	t.Helper()
 	if os.Getenv("PSBC_INTEGRATION_TEST") != "1" {
 		t.Skip("set PSBC_INTEGRATION_TEST=1 to run ScyllaDB integration tests")
 	}
@@ -36,8 +46,6 @@ func TestRegisterDocumentsAndLimitIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect to ScyllaDB: %v", err)
 	}
-	defer session.Close()
-
 	records, err := beneficiary.NewRepository(session)
 	if err != nil {
 		t.Fatal(err)
@@ -47,100 +55,215 @@ func TestRegisterDocumentsAndLimitIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	reviewService := review.NewService(review.NewRepository(session), records, settings.NewStore(session), auditLog)
-	h := NewHandler(session, records, reviewService, auditLog)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	it := &integration{t: t, ctx: ctx, session: session, records: records,
+		h: NewHandler(session, records, reviewService, auditLog, "integration-secret"),
+		actor: auth.AuthenticatedUser{UserID: gocql.TimeUUID().String(), Role: schema.RoleOSCAStaff,
+			FullName: "Integration Officer", StaffID: "IT-0001"}}
+	t.Cleanup(func() {
+		it.cleanup()
+		cancel()
+		session.Close()
+	})
+	return it
+}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
+func (it *integration) senior(label string) *schema.Beneficiary {
 	bid := gocql.TimeUUID()
 	oscaID := "IT-PROXY-" + bid.String()
-	first, last, barangay := "Proxy", "Integration", "IT-BRG-"+bid.String()
+	first, last, barangay := label, "Integration", "IT-BRG-"+bid.String()
 	b := &schema.Beneficiary{BeneficiaryID: bid, OSCAID: &oscaID, FirstName: &first, LastName: &last,
 		BarangayCode: &barangay, RecordStatus: schema.BeneficiaryActive}
-	if err := records.Create(ctx, b); err != nil {
-		t.Fatalf("create beneficiary: %v", err)
+	if err := it.records.Create(it.ctx, b); err != nil {
+		it.t.Fatalf("create beneficiary: %v", err)
 	}
-	defer func() {
-		c, done := context.WithTimeout(context.Background(), 10*time.Second)
-		defer done()
-		for _, s := range VerificationStatuses {
-			_ = session.Query(`DELETE FROM proxy_registry WHERE verification_status = ? AND sort_name = ? AND beneficiary_id = ?`,
-				s, str(b.SortName), bid).WithContext(c).Exec()
+	it.seniors = append(it.seniors, b)
+	return b
+}
+
+func (it *integration) cleanup() {
+	c, done := context.WithTimeout(context.Background(), 20*time.Second)
+	defer done()
+	for _, id := range it.requests {
+		if r, err := it.h.loadRequest(c, id); err == nil {
+			_ = it.session.Query(`DELETE FROM proxy_requests_by_status WHERE status = ? AND updated_at = ? AND request_id = ?`,
+				r.Status, r.UpdatedAt, id).WithContext(c).Exec()
 		}
-		_ = session.Query(`DELETE FROM representatives_by_beneficiary WHERE beneficiary_id = ?`, bid).WithContext(c).Exec()
-		_ = session.Query(`DELETE FROM beneficiaries_by_id WHERE beneficiary_id = ?`, bid).WithContext(c).Exec()
-		_ = session.Query(`DELETE FROM beneficiaries_by_osca_id WHERE osca_id = ?`, oscaID).WithContext(c).Exec()
-	}()
-
-	actor := auth.AuthenticatedUser{UserID: gocql.TimeUUID().String(), Role: schema.RoleOSCAStaff,
-		FullName: "Integration Officer", StaffID: "IT-0001"}
-	register := func(body map[string]any) *httptest.ResponseRecorder {
-		body["beneficiary_id"] = bid.String()
-		raw, _ := json.Marshal(body)
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/proxies", strings.NewReader(string(raw)))
-		req = req.WithContext(auth.WithAuthenticatedUser(ctx, actor))
-		rec := httptest.NewRecorder()
-		h.Register(rec, req)
-		return rec
+		_ = it.session.Query(`DELETE FROM proxy_request_events WHERE request_id = ?`, id).WithContext(c).Exec()
+		_ = it.session.Query(`DELETE FROM proxy_requests_by_id WHERE request_id = ?`, id).WithContext(c).Exec()
 	}
-	base := func(name string) map[string]any {
-		return map[string]any{"rep_name": name, "relationship": "CAREGIVER", "id_type": "PhilSys National ID",
-			"id_number": "1234-5678-9012", "beneficiary_condition": "SEVERELY_ILL", "home_visit": true,
-			"doc_letter": DocVerified, "doc_id": DocVerified, "doc_med": DocNotRequired,
-			"doc_osca_id": DocVerified, "doc_relationship": DocVerified, "doc_life": DocVerified,
-			"proof_of_life_date": time.Now().UTC().Format("2006-01-02")}
+	for _, b := range it.seniors {
+		for _, s := range VerificationStatuses {
+			_ = it.session.Query(`DELETE FROM proxy_registry WHERE verification_status = ? AND sort_name = ? AND beneficiary_id = ?`,
+				s, str(b.SortName), b.BeneficiaryID).WithContext(c).Exec()
+		}
+		_ = it.session.Query(`DELETE FROM proxy_requests_by_beneficiary WHERE beneficiary_id = ?`, b.BeneficiaryID).WithContext(c).Exec()
+		_ = it.session.Query(`DELETE FROM representatives_by_beneficiary WHERE beneficiary_id = ?`, b.BeneficiaryID).WithContext(c).Exec()
+		_ = it.session.Query(`DELETE FROM beneficiaries_by_id WHERE beneficiary_id = ?`, b.BeneficiaryID).WithContext(c).Exec()
+		_ = it.session.Query(`DELETE FROM beneficiaries_by_osca_id WHERE osca_id = ?`, str(b.OSCAID)).WithContext(c).Exec()
 	}
+}
 
-	// Free-text ID types are no longer accepted.
-	bad := base("Wrong ID")
+func (it *integration) do(handler http.HandlerFunc, method, path string, body any, pathValues map[string]string) *httptest.ResponseRecorder {
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequest(method, path, strings.NewReader(string(raw)))
+	for k, v := range pathValues {
+		req.SetPathValue(k, v)
+	}
+	req = req.WithContext(auth.WithAuthenticatedUser(it.ctx, it.actor))
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+	return rec
+}
+
+func (it *integration) register(b *schema.Beneficiary, body map[string]any) *httptest.ResponseRecorder {
+	body["beneficiary_id"] = b.BeneficiaryID.String()
+	rec := it.do(it.h.Register, http.MethodPost, "/api/v1/proxies", body, nil)
+	var created struct {
+		RequestID string `json:"request_id"`
+	}
+	if json.Unmarshal(rec.Body.Bytes(), &created) == nil {
+		if id, err := gocql.ParseUUID(created.RequestID); err == nil {
+			it.requests = append(it.requests, id)
+		}
+	}
+	return rec
+}
+
+func walkIn(name, idNumber string) map[string]any {
+	return map[string]any{"rep_name": name, "relationship": "CAREGIVER", "id_type": "PhilSys National ID",
+		"id_number": idNumber, "beneficiary_condition": "SEVERELY_ILL", "home_visit": true,
+		"doc_letter": DocVerified, "doc_id": DocVerified, "doc_med": DocNotRequired,
+		"doc_osca_id": DocVerified, "doc_relationship": DocVerified, "doc_life": DocVerified,
+		"doc_photo": DocVerified, "proof_of_life_date": time.Now().UTC().Format("2006-01-02")}
+}
+
+// TestRegisterDocumentsAndLimitIntegration: documents are stored, one
+// representative per senior, and one representative covers at most 2 seniors.
+func TestRegisterDocumentsAndLimitIntegration(t *testing.T) {
+	it := setupIntegration(t)
+	first := it.senior("Proxy")
+
+	// Free-text ID types are not accepted.
+	bad := walkIn("Wrong ID", "1234-5678-9012")
 	bad["id_type"] = "Library card"
-	if rec := register(bad); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "id_type") {
+	if rec := it.register(first, bad); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "id_type") {
 		t.Fatalf("unknown ID type: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// All six documents done: Verified, and the extra documents are stored.
-	rec := register(base("Ana Verified"))
-	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"verification_status":"VERIFIED"`) {
-		t.Fatalf("verified registration: %d %s", rec.Code, rec.Body.String())
+	// All documents done: Verified, walk-in, flagged relationship, with a reference number.
+	rec := it.register(first, walkIn("Ana Verified", "1234-5678-9012"))
+	body := rec.Body.String()
+	if rec.Code != http.StatusCreated || !strings.Contains(body, `"verification_status":"VERIFIED"`) ||
+		!strings.Contains(body, `"reference_no":"PRX-`) || !strings.Contains(body, `"relationship_degree":"FLAGGED"`) {
+		t.Fatalf("verified registration: %d %s", rec.Code, body)
 	}
 	var created struct {
 		RepID string `json:"rep_id"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	rid, _ := gocql.ParseUUID(created.RepID)
-	d, _, err := h.loadDetails(ctx, bid, rid)
+	d, _, err := it.h.loadDetails(it.ctx, first.BeneficiaryID, rid)
 	if err != nil {
 		t.Fatalf("load details: %v", err)
 	}
-	if d.DocOSCAID != DocVerified || d.DocRelationship != DocVerified || d.DocLife != DocVerified ||
-		d.ProofOfLifeDate == nil || str(d.BeneficiaryCondition) != "SEVERELY_ILL" {
-		t.Fatalf("extra documents not stored: %+v", d)
+	if d.DocOSCAID != DocVerified || d.DocPhoto != DocVerified || d.ProofOfLifeDate == nil ||
+		d.Source != SourceWalkIn || d.Stage != StageActive || d.RequestID == nil {
+		t.Fatalf("details not stored: %+v", d)
 	}
 
-	// Proof of life missing: saved, but Incomplete (cannot claim).
-	missing := base("Ben Incomplete")
-	missing["doc_life"] = DocMissing
-	if rec := register(missing); rec.Code != http.StatusCreated ||
-		!strings.Contains(rec.Body.String(), `"verification_status":"INCOMPLETE"`) {
-		t.Fatalf("incomplete registration: %d %s", rec.Code, rec.Body.String())
+	// A second representative for the same senior is refused.
+	if rec := it.register(first, walkIn("Ben Second", "9999-0000-1111")); rec.Code != http.StatusConflict {
+		t.Fatalf("second representative should be refused: %d %s", rec.Code, rec.Body.String())
 	}
-
-	// Third is allowed, the fourth active representative is refused.
-	if rec := register(base("Cora Third")); rec.Code != http.StatusCreated {
-		t.Fatalf("third representative: %d %s", rec.Code, rec.Body.String())
-	}
-	if n, err := h.ActiveCount(ctx, bid); err != nil || n != MaxPerBeneficiary {
-		t.Fatalf("ActiveCount = %d, %v; want %d", n, err, MaxPerBeneficiary)
-	}
-	if rec := register(base("Dan Fourth")); rec.Code != http.StatusConflict {
-		t.Fatalf("fourth representative should be refused: %d %s", rec.Code, rec.Body.String())
-	}
-
-	// Capacity endpoint reports the same numbers.
 	capRec := httptest.NewRecorder()
-	h.Capacity(capRec, httptest.NewRequest(http.MethodGet, "/api/v1/proxies/capacity?beneficiary_id="+bid.String(), nil))
-	if capRec.Code != http.StatusOK || !strings.Contains(capRec.Body.String(), `"active":3`) ||
-		!strings.Contains(capRec.Body.String(), `"max":3`) {
+	it.h.Capacity(capRec, httptest.NewRequest(http.MethodGet,
+		"/api/v1/proxies/capacity?beneficiary_id="+first.BeneficiaryID.String(), nil).WithContext(it.ctx))
+	if capRec.Code != http.StatusOK || !strings.Contains(capRec.Body.String(), `"active":1`) ||
+		!strings.Contains(capRec.Body.String(), `"max":1`) {
 		t.Fatalf("capacity: %d %s", capRec.Code, capRec.Body.String())
+	}
+
+	// The same person may represent a second senior, but not a third.
+	if rec := it.register(it.senior("Second"), walkIn("Ana Verified", "1234 5678 9012")); rec.Code != http.StatusCreated {
+		t.Fatalf("second senior: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := it.register(it.senior("Third"), walkIn("Ana Verified", "123456789012")); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), "covers 2 seniors") {
+		t.Fatalf("third senior should be refused: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestOnlineRequestFlowIntegration: submit, mark incomplete, resend, verify;
+// a walk-in is refused while the online request is open.
+func TestOnlineRequestFlowIntegration(t *testing.T) {
+	it := setupIntegration(t)
+	b := it.senior("Online")
+	input := RequestInput{Condition: "BEDRIDDEN", HomeVisit: true, RepName: "Carla Online", Relationship: "DAUGHTER",
+		RepMobile: "0917 123 4567", IDType: "UMID", IDNumber: "0111-2345678-9", Confirmed: true}
+
+	view, _, err := it.h.SeniorView(it.ctx, b)
+	if err != nil || !view.CanSubmit || view.RequestStatus != "" || view.Stage != "" {
+		t.Fatalf("empty card: %+v %v", view, err)
+	}
+	r, err := it.h.SubmitFromApp(it.ctx, b, input, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	id, _ := gocql.ParseUUID(r.RequestID)
+	it.requests = append(it.requests, id)
+	if r.Status != RequestForReview || !strings.HasPrefix(r.ReferenceNo, "PRX-") || r.IDLast4 != "6789" {
+		t.Fatalf("submitted: %+v", r)
+	}
+	var rule *RuleError
+	if _, err := it.h.SubmitFromApp(it.ctx, b, input, "127.0.0.1"); !errors.As(err, &rule) || rule.Reason != BlockOpenRequest {
+		t.Fatalf("second submit should be refused: %v", err)
+	}
+	if rec := it.register(b, walkIn("Walk In", "5555-6666-7777")); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), r.ReferenceNo) {
+		t.Fatalf("walk-in during an open request: %d %s", rec.Code, rec.Body.String())
+	}
+
+	decide := func(decision, note string) *httptest.ResponseRecorder {
+		return it.do(it.h.Decide, http.MethodPost, "/api/v1/proxy-requests/"+r.RequestID+"/decision",
+			map[string]string{"decision": decision, "note": note}, map[string]string{"id": r.RequestID})
+	}
+	if rec := decide(RequestIncomplete, ""); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("incomplete without a note: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := decide(RequestIncomplete, "The ID number is unreadable."); rec.Code != http.StatusOK {
+		t.Fatalf("mark incomplete: %d %s", rec.Code, rec.Body.String())
+	}
+	view, _, _ = it.h.SeniorView(it.ctx, b)
+	if view.RequestStatus != RequestIncomplete || view.StaffNote != "The ID number is unreadable." {
+		t.Fatalf("card after incomplete: %+v", view)
+	}
+	if rec := decide(RequestVerified, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("an incomplete request cannot be decided: %d %s", rec.Code, rec.Body.String())
+	}
+
+	if _, err := it.h.ResubmitFromApp(it.ctx, b, input, "127.0.0.1"); err != nil {
+		t.Fatalf("resubmit: %v", err)
+	}
+	if rec := decide(RequestVerified, ""); rec.Code != http.StatusOK {
+		t.Fatalf("verify: %d %s", rec.Code, rec.Body.String())
+	}
+	view, request, err := it.h.SeniorStatus(it.ctx, b)
+	if err != nil || view.Stage != StageAwaitingDocuments || view.Source != SourceApp || request == nil ||
+		request.Status != RequestVerified {
+		t.Fatalf("card after verify: %+v %+v %v", view, request, err)
+	}
+	var kinds []string
+	for _, e := range request.Timeline {
+		kinds = append(kinds, e.EventType)
+		if e.ActorName != "" {
+			t.Fatalf("staff names must not reach the app: %+v", e)
+		}
+	}
+	if got := strings.Join(kinds, ","); got != "SUBMITTED,MARKED_INCOMPLETE,RESUBMITTED,VERIFIED" {
+		t.Fatalf("timeline = %s", got)
+	}
+	if n, _ := it.h.ActiveCount(it.ctx, b.BeneficiaryID); n != 1 {
+		t.Fatalf("verified request should register the representative, active = %d", n)
 	}
 }

@@ -26,6 +26,8 @@ const (
 	KindReview   = "REVIEW"
 	KindSecurity = "SECURITY"
 	KindPayout   = "PAYOUT"
+	// KindProxyRequest: an authorized-representative request from the senior app waits for review.
+	KindProxyRequest = "PROXY_REQUEST"
 )
 
 const (
@@ -78,12 +80,25 @@ type PublishedPayout struct {
 	PublishedAt time.Time
 }
 
+// ProxyRequest is the part of an online representative request the bell needs.
+type ProxyRequest struct {
+	ID          string
+	ReferenceNo string
+	SeniorName  string
+	Barangay    string
+	Resubmitted bool
+	At          time.Time // last activity (submitted or resent)
+}
+
 // Sources supplies the live data. Each is a function so tests can stub them.
 type Sources struct {
 	OpenFlags       func(ctx context.Context) ([]ReviewFlag, error)
 	SecurityReports func(ctx context.Context) ([]SecurityReport, error)
 	PublishedSince  func(ctx context.Context, since time.Time) ([]PublishedPayout, error)
-	BeneficiaryName func(ctx context.Context, id gocql.UUID) string // optional
+	// ProxyRequests (optional) lists the online representative requests waiting for review.
+	ProxyRequests func(ctx context.Context) ([]ProxyRequest, error)
+	// BeneficiaryName (optional) puts the senior's name on review items.
+	BeneficiaryName func(ctx context.Context, id gocql.UUID) string
 }
 
 // ReadStore keeps the per-staff read marks.
@@ -153,6 +168,31 @@ func (h *Handler) collect(ctx context.Context, role schema.UserRole) ([]Item, er
 			items = append(items, Item{
 				Key: "security:" + r.ID, Kind: KindSecurity, Title: "Security report to review",
 				Body: body, At: r.ReportedAt, Link: "/security",
+			})
+		}
+	}
+
+	if h.sources.ProxyRequests != nil {
+		requests, err := h.sources.ProxyRequests(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("proxy requests: %w", err)
+		}
+		for _, p := range requests {
+			title := "New representative request"
+			if p.Resubmitted {
+				title = "Representative request resent"
+			}
+			parts := []string{p.ReferenceNo}
+			for _, s := range []string{p.SeniorName, p.Barangay} {
+				if s != "" {
+					parts = append(parts, s)
+				}
+			}
+			// The key includes the time, so a resent request shows as unread again.
+			items = append(items, Item{
+				Key:  fmt.Sprintf("proxyreq:%s:%d", p.ID, p.At.Unix()),
+				Kind: KindProxyRequest, Title: title, Body: strings.Join(parts, " · "), At: p.At,
+				Link: "/proxy-requests?id=" + p.ID,
 			})
 		}
 	}

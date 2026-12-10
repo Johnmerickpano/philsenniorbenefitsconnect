@@ -163,6 +163,9 @@ var entities = []entity{
 	{root: "representatives_by_beneficiary", key: []string{"beneficiary_id", "rep_id"}, projections: []string{
 		"proxy_registry",
 	}},
+	{root: "proxy_requests_by_id", key: []string{"request_id"}, projections: []string{
+		"proxy_requests_by_status", "proxy_requests_by_beneficiary", "proxy_request_events",
+	}},
 }
 
 // unique values that must not be taken over by a different record: when the

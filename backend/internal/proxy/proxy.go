@@ -8,6 +8,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,15 +42,9 @@ const (
 // VerificationStatuses are the registry partitions.
 var VerificationStatuses = []string{Verified, Pending, Incomplete}
 
-// MaxPerBeneficiary is how many active (not revoked) authorized representatives
-// one beneficiary may have at a time.
-const MaxPerBeneficiary = 3
-
 var (
-	conditions    = []string{"BEDRIDDEN", "SEVERELY_ILL", "MOBILITY_IMPAIRED", "OTHER"}
-	docValues     = []string{DocMissing, DocSubmitted, DocVerified, DocNotRequired}
-	relationships = []string{"SPOUSE", "SON", "DAUGHTER", "GRANDCHILD", "SIBLING", "NIECE", "NEPHEW",
-		"IN_LAW", "OTHER_RELATIVE", "CAREGIVER", "NEIGHBOR", "OTHER"}
+	conditions = []string{"BEDRIDDEN", "SEVERELY_ILL", "MOBILITY_IMPAIRED", "OTHER"}
+	docValues  = []string{DocMissing, DocSubmitted, DocVerified, DocNotRequired}
 	// IDTypes are the accepted valid government IDs of a representative.
 	IDTypes = []string{"PhilSys National ID", "UMID", "Driver's License", "Passport", "Voter's ID", "Postal ID",
 		"PRC ID", "SSS ID", "GSIS ID", "Senior Citizen ID"}
@@ -61,11 +56,13 @@ var (
 // Letter, ID and Med have been recorded since the registry started; an empty
 // value counts as missing. OSCAID (beneficiary's OSCA ID photocopy),
 // Relationship (proof of relationship) and Life (proof of life) were added
-// later: they are empty on older registrations, which means "not recorded" and
-// does not change those representatives' status.
+// later, and Photo (recent photo of the senior and representative together)
+// after that: they are empty on older registrations, which means "not
+// recorded" and does not change those representatives' status.
 type Docs struct {
 	Letter, ID, Med            string
 	OSCAID, Relationship, Life string
+	Photo                      string
 }
 
 // DeriveVerification computes the registry status from the documents:
@@ -90,7 +87,7 @@ func DeriveVerification(d Docs) string {
 			return Incomplete
 		}
 	}
-	for _, v := range []string{d.OSCAID, d.Relationship, d.Life} {
+	for _, v := range []string{d.OSCAID, d.Relationship, d.Life, d.Photo} {
 		if !check(v, false) {
 			return Incomplete
 		}
@@ -111,25 +108,35 @@ func Mask(last4 *string) string {
 
 // Entry is one registry row as listed (masked).
 type Entry struct {
-	BeneficiaryID        string    `json:"beneficiary_id"`
-	RepID                string    `json:"rep_id"`
-	BeneficiaryName      string    `json:"beneficiary_name"`
-	OSCAID               *string   `json:"osca_id"`
-	BarangayName         *string   `json:"barangay_name"`
-	BeneficiaryCondition *string   `json:"beneficiary_condition"`
-	HomeVisit            bool      `json:"home_visit"`
-	RepName              string    `json:"rep_name"`
-	Relationship         *string   `json:"relationship"`
-	IDMasked             string    `json:"id_masked"`
-	DocLetter            string    `json:"doc_letter"`
-	DocID                string    `json:"doc_id"`
-	DocMed               string    `json:"doc_med"`
-	DocOSCAID            string    `json:"doc_osca_id"`
-	DocRelationship      string    `json:"doc_relationship"`
-	DocLife              string    `json:"doc_life"`
-	VerificationStatus   string    `json:"verification_status"`
-	UpdatedAt            time.Time `json:"updated_at"`
-	sortName             string
+	BeneficiaryID        string  `json:"beneficiary_id"`
+	RepID                string  `json:"rep_id"`
+	BeneficiaryName      string  `json:"beneficiary_name"`
+	OSCAID               *string `json:"osca_id"`
+	BarangayName         *string `json:"barangay_name"`
+	BeneficiaryCondition *string `json:"beneficiary_condition"`
+	HomeVisit            bool    `json:"home_visit"`
+	RepName              string  `json:"rep_name"`
+	Relationship         *string `json:"relationship"`
+	IDMasked             string  `json:"id_masked"`
+	DocLetter            string  `json:"doc_letter"`
+	DocID                string  `json:"doc_id"`
+	DocMed               string  `json:"doc_med"`
+	DocOSCAID            string  `json:"doc_osca_id"`
+	DocRelationship      string  `json:"doc_relationship"`
+	DocLife              string  `json:"doc_life"`
+	DocPhoto             string  `json:"doc_photo"`
+	VerificationStatus   string  `json:"verification_status"`
+	// Stage: AWAITING_DOCUMENTS | DOCUMENTS_CHECKING | ACTIVE (from verification_status).
+	Stage string `json:"stage"`
+	// Source: APP (online request) or WALK_IN (registered at the office; also older rows).
+	Source             string `json:"source"`
+	RelationshipDegree string `json:"relationship_degree"`
+	// OverLimit: the senior has more active representatives than allowed
+	// (registered before the 1-per-senior rule).
+	OverLimit bool      `json:"over_limit"`
+	UpdatedAt time.Time `json:"updated_at"`
+	sortName  string
+	identity  Identity
 }
 
 // Details are the full (restricted) representative details.
@@ -146,6 +153,9 @@ type Details struct {
 	Remarks     *string    `json:"remarks"`
 	// ProofOfLifeDate is the date of the latest proof of life (refreshed each payout cycle).
 	ProofOfLifeDate *string `json:"proof_of_life_date"`
+	RepMobile       *string `json:"rep_mobile"`
+	LetterIsSPA     bool    `json:"letter_is_spa"`
+	RequestID       *string `json:"request_id"`
 }
 
 // Handler serves the registry.
@@ -154,12 +164,17 @@ type Handler struct {
 	records *beneficiary.Repository
 	review  *review.Service
 	audit   *audit.Logger
+	idKey   []byte // keys the representative ID hash (IDKey)
+	now     func() time.Time
 }
 
-// NewHandler creates the proxy registry endpoints.
+// NewHandler creates the proxy registry and request endpoints. secret seeds
+// the key of the representative ID hash.
 func NewHandler(session *gocql.Session, records *beneficiary.Repository, reviewService *review.Service,
-	auditLog *audit.Logger) *Handler {
-	return &Handler{session: session, records: records, review: reviewService, audit: auditLog}
+	auditLog *audit.Logger, secret string) *Handler {
+	key := sha256.Sum256([]byte("psbc-proxy-id:" + secret))
+	return &Handler{session: session, records: records, review: reviewService, audit: auditLog, idKey: key[:],
+		now: time.Now}
 }
 
 func str(p *string) string {
@@ -180,7 +195,8 @@ func (h *Handler) All(ctx context.Context, status string) ([]Entry, error) {
 	for _, s := range statuses {
 		iter := h.session.Query(`SELECT sort_name, beneficiary_id, rep_id, beneficiary_name, osca_id, barangay_name,
  beneficiary_condition, home_visit, rep_name, relationship, id_number_last4, doc_letter, doc_id, doc_med, doc_osca_id,
- doc_relationship, doc_life, updated_at FROM proxy_registry WHERE verification_status = ?`, s).WithContext(ctx).Iter()
+ doc_relationship, doc_life, doc_photo, source, id_type, id_key, updated_at
+ FROM proxy_registry WHERE verification_status = ?`, s).WithContext(ctx).Iter()
 		for {
 			var (
 				e         Entry
@@ -190,12 +206,21 @@ func (h *Handler) All(ctx context.Context, status string) ([]Entry, error) {
 				last4     *string
 				l, i, m   *string
 				o, rl, lf *string
+				photo     *string
+				source    *string
+				idType    *string
+				idKey     *string
 				updatedAt *time.Time
 			)
 			if !iter.Scan(&e.sortName, &bid, &rid, &name, &e.OSCAID, &e.BarangayName, &e.BeneficiaryCondition,
-				&homeVisit, &rep, &e.Relationship, &last4, &l, &i, &m, &o, &rl, &lf, &updatedAt) {
+				&homeVisit, &rep, &e.Relationship, &last4, &l, &i, &m, &o, &rl, &lf, &photo, &source, &idType, &idKey,
+				&updatedAt) {
 				break
 			}
+			e.DocPhoto, e.Source = str(photo), SourceOf(str(source))
+			e.identity = Identity{Name: str(rep), IDType: str(idType), Last4: str(last4), IDKey: str(idKey)}
+			e.Stage = StageOf(s, "")
+			e.RelationshipDegree = RelationshipDegree(str(e.Relationship))
 			e.BeneficiaryID, e.RepID = bid.String(), rid.String()
 			e.BeneficiaryName, e.RepName = str(name), str(rep)
 			e.HomeVisit = homeVisit != nil && *homeVisit
@@ -212,8 +237,36 @@ func (h *Handler) All(ctx context.Context, status string) ([]Entry, error) {
 			return nil, fmt.Errorf("list proxy registry: %w", err)
 		}
 	}
+	perSenior := map[string]int{}
+	for _, e := range entries {
+		perSenior[e.BeneficiaryID]++
+	}
+	for i := range entries {
+		entries[i].OverLimit = perSenior[entries[i].BeneficiaryID] > MaxPerBeneficiary
+	}
 	sort.Slice(entries, func(a, b int) bool { return entries[a].sortName < entries[b].sortName })
 	return entries, nil
+}
+
+// Coverage returns how many seniors other than [exclude] the representative
+// already covers. Only active registrations count: revoked ones leave the registry.
+func (h *Handler) Coverage(ctx context.Context, who Identity, exclude gocql.UUID) (int, error) {
+	entries, err := h.All(ctx, "")
+	if err != nil {
+		return 0, err
+	}
+	return coverageOf(entries, who, exclude), nil
+}
+
+// coverageOf counts the distinct seniors (other than exclude) a representative covers.
+func coverageOf(entries []Entry, who Identity, exclude gocql.UUID) int {
+	seniors := map[string]bool{}
+	for _, e := range entries {
+		if e.BeneficiaryID != exclude.String() && SameRepresentative(who, e.identity) {
+			seniors[e.BeneficiaryID] = true
+		}
+	}
+	return len(seniors)
 }
 
 // Counts returns the number of registry rows per verification status and in total.
@@ -283,14 +336,22 @@ type registerRequest struct {
 	DocOSCAID     string `json:"doc_osca_id"`
 	DocRel        string `json:"doc_relationship"`
 	DocLife       string `json:"doc_life"`
+	DocPhoto      string `json:"doc_photo"`
+	LetterIsSPA   bool   `json:"letter_is_spa"`
+	RepMobile     string `json:"rep_mobile"`
 	LifeDate      string `json:"proof_of_life_date"`
 	ValidUntil    string `json:"valid_until"`
 	Remarks       string `json:"remarks"`
+
+	// Set by the server, never by the client.
+	source    string
+	idKey     string
+	requestID *gocql.UUID
 }
 
 func (req registerRequest) docs() Docs {
 	return Docs{Letter: req.DocLetter, ID: req.DocID, Med: req.DocMed,
-		OSCAID: req.DocOSCAID, Relationship: req.DocRel, Life: req.DocLife}
+		OSCAID: req.DocOSCAID, Relationship: req.DocRel, Life: req.DocLife, Photo: req.DocPhoto}
 }
 
 func oneOf(value string, allowed []string) bool {
@@ -321,11 +382,20 @@ func (h *Handler) writeRegistryRow(batch *gocql.Batch, b *schema.Beneficiary, re
 	summary := review.Summarize(b)
 	batch.Query(`INSERT INTO proxy_registry (verification_status, sort_name, beneficiary_id, rep_id, beneficiary_name,
  osca_id, barangay_name, beneficiary_condition, home_visit, rep_name, relationship, id_number_last4, doc_letter,
- doc_id, doc_med, doc_osca_id, doc_relationship, doc_life, updated_at)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+ doc_id, doc_med, doc_osca_id, doc_relationship, doc_life, doc_photo, source, id_type, id_key, updated_at)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		status, str(b.SortName), b.BeneficiaryID, repID, summary.DisplayName, b.OSCAID, b.BarangayName,
 		rep.Condition, rep.HomeVisit, rep.RepName, rep.Relationship, idLast4, rep.DocLetter, rep.DocID, rep.DocMed,
-		rep.DocOSCAID, rep.DocRel, rep.DocLife, now)
+		rep.DocOSCAID, rep.DocRel, rep.DocLife, rep.DocPhoto, SourceOf(rep.source), nullable(rep.IDType),
+		nullable(rep.idKey), now)
+}
+
+// nullable stores an empty string as null.
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // validateDocs checks the document statuses. On a new registration ([fresh])
@@ -334,7 +404,8 @@ func (h *Handler) writeRegistryRow(batch *gocql.Batch, b *schema.Beneficiary, re
 func validateDocs(req *registerRequest, fresh bool) map[string]string {
 	errs := map[string]string{}
 	required := map[string]*string{"doc_letter": &req.DocLetter, "doc_id": &req.DocID, "doc_med": &req.DocMed}
-	later := map[string]*string{"doc_osca_id": &req.DocOSCAID, "doc_relationship": &req.DocRel, "doc_life": &req.DocLife}
+	later := map[string]*string{"doc_osca_id": &req.DocOSCAID, "doc_relationship": &req.DocRel, "doc_life": &req.DocLife,
+		"doc_photo": &req.DocPhoto}
 	for field, value := range required {
 		if *value == "" {
 			*value = DocMissing
@@ -378,7 +449,7 @@ func (h *Handler) ActiveCount(ctx context.Context, bid gocql.UUID) (int, error) 
 	var status *string
 	n := 0
 	for iter.Scan(&status) {
-		if str(status) != string(schema.RepresentativeRevoked) {
+		if StageOf("", str(status)) != StageRevoked {
 			n++
 		}
 	}
@@ -389,7 +460,8 @@ func (h *Handler) ActiveCount(ctx context.Context, bid gocql.UUID) (int, error) 
 }
 
 // Capacity handles GET /api/v1/proxies/capacity?beneficiary_id=: how many active
-// representatives the beneficiary has and the maximum allowed.
+// representatives the beneficiary has, the maximum allowed, and the senior's
+// open online request (the walk-in form links to it).
 func (h *Handler) Capacity(w http.ResponseWriter, r *http.Request) {
 	bid, err := gocql.ParseUUID(r.URL.Query().Get("beneficiary_id"))
 	if err != nil {
@@ -401,7 +473,91 @@ func (h *Handler) Capacity(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "could not count representatives")
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"active": n, "max": MaxPerBeneficiary})
+	open, err := h.openRequestOf(r.Context(), bid)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not check online requests")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"active": n, "max": MaxPerBeneficiary,
+		"over_limit": n > MaxPerBeneficiary, "open_request": open})
+}
+
+// OpenRequestRef points to a senior's online request that is still open.
+type OpenRequestRef struct {
+	RequestID   string `json:"request_id"`
+	ReferenceNo string `json:"reference_no"`
+	Status      string `json:"status"`
+}
+
+// openRequestOf returns the senior's latest request when it is still open
+// (for review or waiting for a fix), or nil.
+func (h *Handler) openRequestOf(ctx context.Context, bid gocql.UUID) (*OpenRequestRef, error) {
+	latest, err := h.latestRequest(ctx, bid)
+	if err != nil || latest == nil {
+		return nil, err
+	}
+	if latest.Status != RequestForReview && latest.Status != RequestIncomplete {
+		return nil, nil
+	}
+	return &OpenRequestRef{RequestID: latest.RequestID, ReferenceNo: latest.ReferenceNo, Status: latest.Status}, nil
+}
+
+// ruleError is a refusal with a message (and optional extra fields) for the client.
+type ruleError struct {
+	status  int
+	message string
+	extra   map[string]any
+}
+
+func (e *ruleError) Error() string { return e.message }
+
+func (e *ruleError) write(w http.ResponseWriter) {
+	body := map[string]any{"error": e.message}
+	for k, v := range e.extra {
+		body[k] = v
+	}
+	httpx.JSON(w, e.status, body)
+}
+
+// checkNewRepresentative applies the OSCA rules before a representative is
+// registered for a senior: active record, one representative per senior, no
+// open online request (walk-ins only), and at most MaxSeniorsPerRep seniors
+// per representative.
+func (h *Handler) checkNewRepresentative(ctx context.Context, b *schema.Beneficiary, who Identity,
+	walkIn bool) error {
+	if InactiveRecord(b.RecordStatus) {
+		return &ruleError{status: http.StatusConflict,
+			message: "A representative cannot be registered for this record's status."}
+	}
+	active, err := h.ActiveCount(ctx, b.BeneficiaryID)
+	if err != nil {
+		return err
+	}
+	if active >= MaxPerBeneficiary {
+		return &ruleError{status: http.StatusConflict, message: fmt.Sprintf(
+			"This senior already has %d active authorized representative(s); the limit is %d. Revoke the current one before registering another.",
+			active, MaxPerBeneficiary)}
+	}
+	if walkIn {
+		open, err := h.openRequestOf(ctx, b.BeneficiaryID)
+		if err != nil {
+			return err
+		}
+		if open != nil {
+			return &ruleError{status: http.StatusConflict,
+				message: "This senior has an online request (" + open.ReferenceNo + ") waiting. Review that request instead.",
+				extra:   map[string]any{"open_request": open}}
+		}
+	}
+	covered, err := h.Coverage(ctx, who, b.BeneficiaryID)
+	if err != nil {
+		return err
+	}
+	if covered >= MaxSeniorsPerRep {
+		return &ruleError{status: http.StatusConflict, message: fmt.Sprintf(
+			"This representative already covers %d seniors; the maximum is %d.", covered, MaxSeniorsPerRep)}
+	}
+	return nil
 }
 
 // Register handles POST /api/v1/proxies.
@@ -445,6 +601,11 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errs["beneficiary_id"] = "Choose the beneficiary."
 	}
+	if strings.TrimSpace(req.RepMobile) != "" {
+		if req.RepMobile = NormalizeMobile(req.RepMobile); req.RepMobile == "" {
+			errs["rep_mobile"] = "Enter a mobile number like 09171234567."
+		}
+	}
 	if len(errs) > 0 {
 		httpx.JSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "Please correct the highlighted fields.", "fields": errs})
 		return
@@ -455,26 +616,69 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 			"fields": map[string]string{"beneficiary_id": "Beneficiary not found."}})
 		return
 	}
-	if b.RecordStatus == schema.BeneficiaryDeceased || b.RecordStatus == schema.BeneficiaryArchived ||
-		b.RecordStatus == schema.BeneficiaryTransferred {
-		httpx.Error(w, http.StatusConflict, "A representative cannot be registered for this record's status.")
-		return
-	}
-	active, err := h.ActiveCount(r.Context(), bid)
-	if err != nil {
+	req.source = SourceWalkIn
+	req.idKey = IDKey(h.idKey, req.IDType, req.IDNumber)
+	who := Identity{Name: req.RepName, IDType: req.IDType, Last4: idLast4, IDKey: req.idKey}
+	if err := h.checkNewRepresentative(r.Context(), b, who, true); err != nil {
+		var rule *ruleError
+		if errors.As(err, &rule) {
+			rule.write(w)
+			return
+		}
 		httpx.Error(w, http.StatusInternalServerError, "could not check existing representatives")
-		return
-	}
-	if active >= MaxPerBeneficiary {
-		httpx.Error(w, http.StatusConflict, fmt.Sprintf(
-			"This beneficiary already has %d authorized representatives (the maximum). Revoke one before registering another.",
-			MaxPerBeneficiary))
 		return
 	}
 
 	actor, _ := auth.AuthenticatedUserFromContext(r.Context())
-	now := time.Now().UTC()
-	repID := gocql.TimeUUID()
+	now := h.now().UTC()
+	reference, err := h.nextReference(r.Context(), now.Year())
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not create a reference number")
+		return
+	}
+	repID, requestID := gocql.TimeUUID(), gocql.TimeUUID()
+	req.requestID = &requestID
+
+	batch := h.session.NewBatch(gocql.LoggedBatch).WithContext(r.Context())
+	verification := h.insertRepresentative(batch, b, repID, req, idLast4, lifeDate, validUntil, actor, now)
+	// Walk-ins skip the online review: their request record starts Verified, so
+	// every representative has a reference number and a timeline.
+	record := &Request{
+		RequestID: requestID.String(), ReferenceNo: reference, Source: SourceWalkIn, Status: RequestVerified,
+		Condition: req.Condition, HomeVisit: req.HomeVisit, RepName: req.RepName, Relationship: req.Relationship,
+		RepMobile: req.RepMobile, IDType: req.IDType, IDLast4: idLast4, idKey: req.idKey,
+		DecidedByName: actor.FullName, RepID: repID.String(), SubmittedAt: now, UpdatedAt: now,
+	}
+	record.setBeneficiary(b)
+	decidedBy := actor.UUID()
+	record.decidedBy, record.DecidedAt = &decidedBy, &now
+	h.writeNewRequest(batch, record, requestID, "WALK_IN_REGISTERED", strings.TrimSpace(req.Remarks), actor.FullName)
+	if err := h.session.ExecuteBatch(batch); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not register the representative")
+		return
+	}
+	h.audit.MustRecord(r.Context(), audit.Event{
+		ActorID: actor.UUID(), ActorRole: string(actor.Role), Action: "PROXY_REGISTER", EntityType: "representative",
+		EntityID: repID.String(), IPAddress: httpx.ClientIP(r),
+		After: map[string]any{"beneficiary_id": bid.String(), "rep_name": req.RepName, "relationship": req.Relationship,
+			"relationship_degree": RelationshipDegree(req.Relationship), "source": SourceWalkIn,
+			"reference_no": reference, "id": Mask(&idLast4), "id_type": req.IDType, "verification_status": verification,
+			"documents": map[string]string{"letter": req.DocLetter, "id": req.DocID, "medical": req.DocMed,
+				"osca_id": req.DocOSCAID, "relationship": req.DocRel, "proof_of_life": req.DocLife,
+				"photo": req.DocPhoto},
+			"letter_is_spa": req.LetterIsSPA},
+	})
+	statusResult := h.markBedridden(r.Context(), actor, b)
+	httpx.JSON(w, http.StatusCreated, map[string]any{"rep_id": repID.String(), "verification_status": verification,
+		"request_id": requestID.String(), "reference_no": reference,
+		"relationship_degree": RelationshipDegree(req.Relationship), "status_change": statusResult})
+}
+
+// insertRepresentative adds a representative and its registry row to batch
+// and returns the document status.
+func (h *Handler) insertRepresentative(batch *gocql.Batch, b *schema.Beneficiary, repID gocql.UUID,
+	req registerRequest, idLast4 string, lifeDate, validUntil *time.Time, actor auth.AuthenticatedUser,
+	now time.Time) string {
 	verification := DeriveVerification(req.docs())
 	authStatus := string(schema.RepresentativePending)
 	var verifiedBy *gocql.UUID
@@ -485,43 +689,32 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		verifiedBy, verifiedAt = &by, &now
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	idType := req.IDType
 	remarks := strings.TrimSpace(req.Remarks)
-
-	batch := h.session.NewBatch(gocql.LoggedBatch).WithContext(r.Context())
 	batch.Query(`INSERT INTO representatives_by_beneficiary (beneficiary_id, rep_id, rep_name, relationship, id_type,
  id_number_last4, auth_status, valid_from, valid_until, requested_at, verified_by, verified_at, remarks,
  beneficiary_condition, home_visit, doc_letter, doc_id, doc_med, doc_osca_id, doc_relationship, doc_life,
- proof_of_life_date, verification_status)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		bid, repID, req.RepName, req.Relationship, idType, idLast4, authStatus, today, validUntil, now,
+ proof_of_life_date, verification_status, source, request_id, id_key, rep_mobile, doc_photo, letter_is_spa)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		b.BeneficiaryID, repID, req.RepName, req.Relationship, req.IDType, idLast4, authStatus, today, validUntil, now,
 		verifiedBy, verifiedAt, &remarks, req.Condition, req.HomeVisit, req.DocLetter, req.DocID, req.DocMed,
-		req.DocOSCAID, req.DocRel, req.DocLife, lifeDate, verification)
+		req.DocOSCAID, req.DocRel, req.DocLife, lifeDate, verification, SourceOf(req.source), req.requestID,
+		nullable(req.idKey), nullable(req.RepMobile), req.DocPhoto, req.LetterIsSPA)
 	h.writeRegistryRow(batch, b, repID, req, &idLast4, verification, now)
-	if err := h.session.ExecuteBatch(batch); err != nil {
-		httpx.Error(w, http.StatusInternalServerError, "could not register the representative")
-		return
-	}
-	h.audit.MustRecord(r.Context(), audit.Event{
-		ActorID: actor.UUID(), ActorRole: string(actor.Role), Action: "PROXY_REGISTER", EntityType: "representative",
-		EntityID: repID.String(), IPAddress: httpx.ClientIP(r),
-		After: map[string]any{"beneficiary_id": bid.String(), "rep_name": req.RepName, "relationship": req.Relationship,
-			"id": Mask(&idLast4), "id_type": idType, "verification_status": verification,
-			"documents": map[string]string{"letter": req.DocLetter, "id": req.DocID, "medical": req.DocMed,
-				"osca_id": req.DocOSCAID, "relationship": req.DocRel, "proof_of_life": req.DocLife}},
-	})
+	return verification
+}
 
-	// Registering a proxy moves an active record to Bedridden/Proxy.
+// markBedridden moves an active record to Bedridden/Proxy once a representative
+// is registered (applied or queued for approval, per the review settings).
+func (h *Handler) markBedridden(ctx context.Context, actor auth.AuthenticatedUser, b *schema.Beneficiary) map[string]any {
 	statusResult := map[string]any{}
-	if b.RecordStatus != schema.BeneficiaryBedriddenProxy {
-		result, err := h.review.RequestStatusChange(r.Context(), actor, bid, schema.BeneficiaryBedriddenProxy,
+	if b.RecordStatus != schema.BeneficiaryBedriddenProxy && h.review != nil {
+		result, err := h.review.RequestStatusChange(ctx, actor, b.BeneficiaryID, schema.BeneficiaryBedriddenProxy,
 			"Authorized representative registered", "")
 		if err == nil {
 			statusResult["status_applied"], statusResult["status_queued"] = result.Applied, result.Queued
 		}
 	}
-	httpx.JSON(w, http.StatusCreated, map[string]any{"rep_id": repID.String(), "verification_status": verification,
-		"status_change": statusResult})
+	return statusResult
 }
 
 func (h *Handler) loadDetails(ctx context.Context, bid, rid gocql.UUID) (*Details, *schema.Beneficiary, error) {
@@ -533,14 +726,18 @@ func (h *Handler) loadDetails(ctx context.Context, bid, rid gocql.UUID) (*Detail
 		l, i, m, v            *string
 		o, rl, lf             *string
 		lifeDate              *time.Time
+		photo, source, idKey  *string
+		spa                   *bool
+		requestID             *gocql.UUID
 	)
 	err := h.session.Query(`SELECT rep_name, relationship, id_type, id_number_last4, auth_status, valid_from,
  valid_until, requested_at, verified_by, verified_at, remarks, beneficiary_condition, home_visit, doc_letter, doc_id,
- doc_med, doc_osca_id, doc_relationship, doc_life, proof_of_life_date, verification_status
+ doc_med, doc_osca_id, doc_relationship, doc_life, proof_of_life_date, verification_status, doc_photo, source,
+ id_key, rep_mobile, letter_is_spa, request_id
  FROM representatives_by_beneficiary WHERE beneficiary_id = ? AND rep_id = ?`, bid, rid).
 		WithContext(ctx).Scan(&d.RepName, &d.Relationship, &d.IDType, &d.IDLast4, &d.AuthStatus, &validFrom, &validUntil,
 		&d.RequestedAt, &verifiedBy, &d.VerifiedAt, &d.Remarks, &d.BeneficiaryCondition, &homeVisit, &l, &i, &m,
-		&o, &rl, &lf, &lifeDate, &v)
+		&o, &rl, &lf, &lifeDate, &v, &photo, &source, &idKey, &d.RepMobile, &spa, &requestID)
 	if errors.Is(err, gocql.ErrNotFound) {
 		return nil, nil, ErrNotFound
 	}
@@ -559,6 +756,14 @@ func (h *Handler) loadDetails(ctx context.Context, bid, rid gocql.UUID) (*Detail
 	d.IDMasked = Mask(d.IDLast4)
 	d.DocLetter, d.DocID, d.DocMed, d.VerificationStatus = str(l), str(i), str(m), str(v)
 	d.DocOSCAID, d.DocRelationship, d.DocLife = str(o), str(rl), str(lf)
+	d.DocPhoto, d.Source, d.LetterIsSPA = str(photo), SourceOf(str(source)), spa != nil && *spa
+	d.Stage = StageOf(d.VerificationStatus, d.AuthStatus)
+	d.RelationshipDegree = RelationshipDegree(str(d.Relationship))
+	d.identity = Identity{Name: d.RepName, IDType: str(d.IDType), Last4: str(d.IDLast4), IDKey: str(idKey)}
+	if requestID != nil {
+		formatted := requestID.String()
+		d.RequestID = &formatted
+	}
 	if lifeDate != nil {
 		formatted := lifeDate.Format("2006-01-02")
 		d.ProofOfLifeDate = &formatted
@@ -613,16 +818,18 @@ func (h *Handler) Details(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateRequest struct {
-	DocLetter string  `json:"doc_letter"`
-	DocID     string  `json:"doc_id"`
-	DocMed    string  `json:"doc_med"`
-	DocOSCAID string  `json:"doc_osca_id"`
-	DocRel    string  `json:"doc_relationship"`
-	DocLife   string  `json:"doc_life"`
-	LifeDate  *string `json:"proof_of_life_date"`
-	HomeVisit *bool   `json:"home_visit"`
-	Remarks   *string `json:"remarks"`
-	Revoke    bool    `json:"revoke"`
+	DocLetter   string  `json:"doc_letter"`
+	DocID       string  `json:"doc_id"`
+	DocMed      string  `json:"doc_med"`
+	DocOSCAID   string  `json:"doc_osca_id"`
+	DocRel      string  `json:"doc_relationship"`
+	DocLife     string  `json:"doc_life"`
+	DocPhoto    string  `json:"doc_photo"`
+	LetterIsSPA *bool   `json:"letter_is_spa"`
+	LifeDate    *string `json:"proof_of_life_date"`
+	HomeVisit   *bool   `json:"home_visit"`
+	Remarks     *string `json:"remarks"`
+	Revoke      bool    `json:"revoke"`
 }
 
 // Update handles PATCH /api/v1/proxies/{beneficiary}/{rep}: document checks or revocation.
@@ -648,13 +855,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	reg := registerRequest{
 		RepName: d.RepName, Relationship: str(d.Relationship), Condition: str(d.BeneficiaryCondition),
 		HomeVisit: d.HomeVisit, DocLetter: d.DocLetter, DocID: d.DocID, DocMed: d.DocMed,
-		DocOSCAID: d.DocOSCAID, DocRel: d.DocRelationship, DocLife: d.DocLife,
+		DocOSCAID: d.DocOSCAID, DocRel: d.DocRelationship, DocLife: d.DocLife, DocPhoto: d.DocPhoto,
+		LetterIsSPA: d.LetterIsSPA, IDType: str(d.IDType), source: d.Source, idKey: d.identity.IDKey,
 	}
 	for _, set := range []struct {
 		from string
 		to   *string
 	}{
 		{req.DocOSCAID, &reg.DocOSCAID}, {req.DocRel, &reg.DocRel}, {req.DocLife, &reg.DocLife},
+		{req.DocPhoto, &reg.DocPhoto},
 	} {
 		if set.from != "" {
 			*set.to = set.from
@@ -671,6 +880,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.HomeVisit != nil {
 		reg.HomeVisit = *req.HomeVisit
+	}
+	if req.LetterIsSPA != nil {
+		reg.LetterIsSPA = *req.LetterIsSPA
 	}
 	errs := validateDocs(&reg, false)
 	var lifeDate *time.Time
@@ -706,9 +918,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.writeRegistryRow(batch, b, rid, reg, d.IDLast4, verification, now)
 		query := `UPDATE representatives_by_beneficiary SET doc_letter = ?, doc_id = ?, doc_med = ?, doc_osca_id = ?,
- doc_relationship = ?, doc_life = ?, home_visit = ?, verification_status = ?, auth_status = ?`
-		args := []any{reg.DocLetter, reg.DocID, reg.DocMed, reg.DocOSCAID, reg.DocRel, reg.DocLife, reg.HomeVisit,
-			verification, authStatus}
+ doc_relationship = ?, doc_life = ?, doc_photo = ?, letter_is_spa = ?, home_visit = ?, verification_status = ?,
+ auth_status = ?`
+		args := []any{reg.DocLetter, reg.DocID, reg.DocMed, reg.DocOSCAID, reg.DocRel, reg.DocLife, reg.DocPhoto,
+			reg.LetterIsSPA, reg.HomeVisit, verification, authStatus}
 		if req.LifeDate != nil {
 			query += `, proof_of_life_date = ?`
 			args = append(args, lifeDate)
@@ -732,9 +945,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		EntityID: rid.String(), IPAddress: httpx.ClientIP(r),
 		Before: map[string]any{"doc_letter": d.DocLetter, "doc_id": d.DocID, "doc_med": d.DocMed,
 			"doc_osca_id": d.DocOSCAID, "doc_relationship": d.DocRelationship, "doc_life": d.DocLife,
+			"doc_photo": d.DocPhoto, "letter_is_spa": d.LetterIsSPA,
 			"proof_of_life_date": d.ProofOfLifeDate, "status": d.VerificationStatus},
 		After: map[string]any{"doc_letter": reg.DocLetter, "doc_id": reg.DocID, "doc_med": reg.DocMed,
 			"doc_osca_id": reg.DocOSCAID, "doc_relationship": reg.DocRel, "doc_life": reg.DocLife,
+			"doc_photo": reg.DocPhoto, "letter_is_spa": reg.LetterIsSPA,
 			"proof_of_life_date": req.LifeDate, "status": verification, "auth_status": authStatus},
 	})
 	updated, _, err := h.loadDetails(r.Context(), bid, rid)

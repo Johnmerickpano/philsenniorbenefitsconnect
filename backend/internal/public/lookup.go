@@ -7,7 +7,10 @@
 //   - Wrong attempts lock the OSCA ID for 1 minute, then 5 minutes, then
 //     1 hour (hashed; raw IDs are never stored). See LockoutDuration.
 //   - The response contains only what the result screen shows: no address,
-//     no internal IDs, no representative data.
+//     no internal IDs. Of the authorized representative it shows only the
+//     name, relationship and status (never the ID number or mobile number).
+//   - The representative request endpoints (proxy_requests.go) check the OSCA
+//     ID and birth date the same way, with the same lockout.
 package public
 
 import (
@@ -29,6 +32,7 @@ import (
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database/schema"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/httpx"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/payout"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/proxy"
 	"github.com/gocql/gocql"
 )
 
@@ -42,6 +46,9 @@ type Handler struct {
 	audit      *audit.Logger
 	hashKey    []byte
 	maxPerHour int
+
+	// Proxies serves the authorized-representative card and requests (optional).
+	Proxies *proxy.Handler
 }
 
 // NewHandler creates the lookup endpoint. secret seeds the OSCA-ID hashing key.
@@ -78,6 +85,9 @@ type Result struct {
 	// ELIGIBLE | PAYOUT_ON_HOLD | NOT_ACTIVE | UNDER_AGE (the app shows a friendly message).
 	EligibilityReason string  `json:"eligibility_reason"`
 	Payout            *Payout `json:"payout"`
+	// Proxy is the authorized-representative card (request status or the
+	// registered representative's name, relationship and stage).
+	Proxy *proxy.SeniorProxy `json:"proxy"`
 }
 
 const notFoundMessage = "We could not find a record with that OSCA ID and birth date. Please check both and try again."
@@ -221,22 +231,21 @@ func displayName(b *schema.Beneficiary) string {
 	return strings.Join(parts, " ")
 }
 
-// Lookup handles POST /api/v1/public/lookup.
-func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request) {
-	var req lookupRequest
-	if err := httpx.Decode(w, r, &req); err != nil {
-		httpx.Error(w, http.StatusBadRequest, "Please enter your OSCA ID and birth date.")
-		return
-	}
-	oscaID := strings.ToUpper(strings.TrimSpace(req.OSCAID))
+// verifySenior checks an OSCA ID and birth date the same way for every public
+// endpoint: format checks, the wrong-attempt lockout, one "not found" answer
+// for an unknown ID and a wrong birth date, and an audit entry under action.
+// It writes the error response itself and returns ok=false on any failure.
+func (h *Handler) verifySenior(w http.ResponseWriter, r *http.Request, rawOSCAID, rawBirthDate, action string,
+) (record *schema.Beneficiary, oscaID string, ok bool) {
+	oscaID = strings.ToUpper(strings.TrimSpace(rawOSCAID))
 	if !oscaIDPattern.MatchString(oscaID) {
 		httpx.Error(w, http.StatusBadRequest, "Please enter your OSCA ID exactly as printed on your card.")
-		return
+		return nil, "", false
 	}
-	birthDate, err := time.Parse("2006-01-02", strings.TrimSpace(req.BirthDate))
+	birthDate, err := time.Parse("2006-01-02", strings.TrimSpace(rawBirthDate))
 	if err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Please enter your birth date.")
-		return
+		return nil, "", false
 	}
 
 	ip := httpx.ClientIP(r)
@@ -244,26 +253,26 @@ func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("public lookup rate limit: %v", err)
 		httpx.Error(w, http.StatusServiceUnavailable, "The service is busy. Please try again in a few minutes.")
-		return
+		return nil, "", false
 	}
 	if wait > 0 {
-		h.audit.MustRecord(r.Context(), audit.Event{ActorRole: "PUBLIC", Action: "PUBLIC_LOOKUP",
+		h.audit.MustRecord(r.Context(), audit.Event{ActorRole: "PUBLIC", Action: action,
 			EntityType: "public_lookup", EntityID: "-", Result: schema.AuditDenied, IPAddress: ip,
 			After: map[string]any{"reason": "rate_limited", "lockout": lockouts}})
 		tooManyTries(w, wait)
-		return
+		return nil, "", false
 	}
 
-	record, err := h.records.GetByOSCAID(r.Context(), oscaID)
+	record, err = h.records.GetByOSCAID(r.Context(), oscaID)
 	found := err == nil && record.BirthDate != nil &&
 		record.BirthDate.Format("2006-01-02") == birthDate.Format("2006-01-02") &&
 		record.RecordStatus != schema.BeneficiaryArchived
 	if err != nil && !errors.Is(err, beneficiary.ErrNotFound) {
 		httpx.Error(w, http.StatusServiceUnavailable, "The service is busy. Please try again in a few minutes.")
-		return
+		return nil, "", false
 	}
 	if !found {
-		h.audit.MustRecord(r.Context(), audit.Event{ActorRole: "PUBLIC", Action: "PUBLIC_LOOKUP",
+		h.audit.MustRecord(r.Context(), audit.Event{ActorRole: "PUBLIC", Action: action,
 			EntityType: "public_lookup", EntityID: "-", Result: schema.AuditFailed, IPAddress: ip,
 			After: map[string]string{"reason": "not_found"}})
 		locked, err := h.recordWrongAttempt(r.Context(), oscaID, lockouts, latestLockout)
@@ -272,12 +281,27 @@ func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request) {
 		}
 		if locked > 0 {
 			tooManyTries(w, locked)
-			return
+			return nil, "", false
 		}
 		httpx.Error(w, http.StatusNotFound, notFoundMessage)
-		return
+		return nil, "", false
 	}
 	h.clearAttempts(r.Context(), oscaID)
+	return record, oscaID, true
+}
+
+// Lookup handles POST /api/v1/public/lookup.
+func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request) {
+	var req lookupRequest
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "Please enter your OSCA ID and birth date.")
+		return
+	}
+	record, oscaID, ok := h.verifySenior(w, r, req.OSCAID, req.BirthDate, "PUBLIC_LOOKUP")
+	if !ok {
+		return
+	}
+	ip := httpx.ClientIP(r)
 
 	now := time.Now()
 	hold := record.PayoutHold != nil && *record.PayoutHold
@@ -312,9 +336,20 @@ func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if h.Proxies != nil {
+		view, _, err := h.Proxies.SeniorView(r.Context(), record)
+		if err != nil {
+			// The rest of the record is still useful: answer without the card.
+			log.Printf("public lookup: representative card: %v", err)
+		} else {
+			result.Proxy = view
+		}
+	}
+
 	h.audit.MustRecord(r.Context(), audit.Event{ActorRole: "PUBLIC", Action: "PUBLIC_LOOKUP",
 		EntityType: "beneficiary", EntityID: record.BeneficiaryID.String(), Result: schema.AuditSuccess, IPAddress: ip,
-		After: map[string]any{"eligible": result.Eligible, "payout_shown": result.Payout != nil}})
+		After: map[string]any{"eligible": result.Eligible, "payout_shown": result.Payout != nil,
+			"proxy_shown": result.Proxy != nil}})
 	httpx.JSON(w, http.StatusOK, result)
 }
 

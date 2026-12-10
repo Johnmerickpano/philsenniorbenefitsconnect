@@ -14,7 +14,9 @@ import (
 	"github.com/gocql/gocql"
 )
 
-type memoryReads struct{ marks map[gocql.UUID]map[string]bool }
+type memoryReads struct {
+	marks map[gocql.UUID]map[string]bool
+}
 
 func (m *memoryReads) ReadKeys(_ context.Context, userID gocql.UUID) (map[string]bool, error) {
 	out := map[string]bool{}
@@ -177,5 +179,42 @@ func TestMarkReadValidation(t *testing.T) {
 	rec := call(t, h.List, http.MethodGet, "", auth.AuthenticatedUser{})
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no user: want 401, got %d", rec.Code)
+	}
+}
+
+func TestProxyRequestsAppearAndResentOnesAreUnreadAgain(t *testing.T) {
+	h := testHandler()
+	resent := false
+	h.sources.ProxyRequests = func(context.Context) ([]ProxyRequest, error) {
+		at := now.Add(-30 * time.Minute)
+		if resent {
+			at = now.Add(-5 * time.Minute)
+		}
+		return []ProxyRequest{{ID: "q1", ReferenceNo: "PRX-2026-00001", SeniorName: "Dela Cruz, Juan",
+			Barangay: "Poblacion", Resubmitted: resent, At: at}}, nil
+	}
+	find := func(body listBody) *Item {
+		for i := range body.Items {
+			if body.Items[i].Kind == KindProxyRequest {
+				return &body.Items[i]
+			}
+		}
+		return nil
+	}
+	item := find(list(t, h, staffUser))
+	if item == nil || item.Title != "New representative request" || item.Link != "/proxy-requests?id=q1" ||
+		!strings.Contains(item.Body, "PRX-2026-00001") || !strings.Contains(item.Body, "Poblacion") {
+		t.Fatalf("proxy request item: %+v", item)
+	}
+	if rec := call(t, h.MarkRead, http.MethodPost, `{"keys":["`+item.Key+`"]}`, staffUser); rec.Code != http.StatusNoContent {
+		t.Fatalf("mark read: %d %s", rec.Code, rec.Body)
+	}
+	if again := find(list(t, h, staffUser)); again == nil || !again.Read {
+		t.Fatalf("item should be read: %+v", again)
+	}
+	resent = true
+	item = find(list(t, h, staffUser))
+	if item == nil || item.Read || item.Title != "Representative request resent" {
+		t.Fatalf("a resent request should be unread again: %+v", item)
 	}
 }

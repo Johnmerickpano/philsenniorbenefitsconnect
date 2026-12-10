@@ -17,7 +17,11 @@ func TestDeriveVerification(t *testing.T) {
 		{"older registration", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified}, Verified},
 		{"proof of life missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Life: DocMissing}, Incomplete},
 		{"osca id submitted", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, OSCAID: DocSubmitted}, Pending},
-		{"all six done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocNotRequired, DocVerified}, Verified},
+		{"all six done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocNotRequired, DocVerified, ""}, Verified},
+		// The photo was added last: empty on older rows ("not recorded").
+		{"photo missing", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Photo: DocMissing}, Incomplete},
+		{"photo submitted", Docs{Letter: DocVerified, ID: DocVerified, Med: DocVerified, Photo: DocSubmitted}, Pending},
+		{"all seven done", Docs{DocVerified, DocVerified, DocNotRequired, DocVerified, DocVerified, DocVerified, DocVerified}, Verified},
 	}
 	for _, tc := range cases {
 		if got := DeriveVerification(tc.docs); got != tc.want {
@@ -31,7 +35,8 @@ func TestValidateDocsDefaults(t *testing.T) {
 	if errs := validateDocs(&fresh, true); len(errs) != 0 {
 		t.Fatalf("unexpected errors: %v", errs)
 	}
-	if fresh.DocLife != DocMissing || fresh.DocOSCAID != DocMissing || fresh.DocRel != DocMissing {
+	if fresh.DocLife != DocMissing || fresh.DocOSCAID != DocMissing || fresh.DocRel != DocMissing ||
+		fresh.DocPhoto != DocMissing {
 		t.Fatalf("new registration should default every document to MISSING: %+v", fresh)
 	}
 	older := registerRequest{DocLetter: DocVerified, DocID: DocVerified, DocMed: DocVerified}

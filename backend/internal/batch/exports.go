@@ -15,6 +15,7 @@ import (
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database/schema"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/httpx"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/payout"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/proxy"
 	"github.com/gocql/gocql"
 	"github.com/xuri/excelize/v2"
 	"gopkg.in/inf.v0"
@@ -354,15 +355,20 @@ func (h *Handler) exportProxies(ctx context.Context, book *excelize.File) (strin
 	}
 	sheet := newSheet(book, "Proxy Registry", []string{"Beneficiary", "OSCA ID", "Barangay", "Condition", "Home Visit",
 		"Representative", "Relationship", "ID (last 4)", "Letter", "ID", "Medical", "OSCA ID copy", "Proof of relationship",
-		"Proof of life", "Verification"}, true)
+		"Proof of life", "Photo with senior", "Verification", "Source", "Relationship check"}, true)
 	for _, e := range entries {
 		homeVisit := ""
 		if e.HomeVisit {
 			homeVisit = "YES"
 		}
+		check := "2nd degree"
+		if e.RelationshipDegree != proxy.DegreeSecond {
+			check = "Flagged: staff decide"
+		}
 		sheet.add(e.BeneficiaryName, strOr(e.OSCAID, ""), strOr(e.BarangayName, ""), strOr(e.BeneficiaryCondition, ""),
 			homeVisit, e.RepName, strOr(e.Relationship, ""), e.IDMasked, e.DocLetter, e.DocID, e.DocMed,
-			notRecorded(e.DocOSCAID), notRecorded(e.DocRelationship), notRecorded(e.DocLife), e.VerificationStatus)
+			notRecorded(e.DocOSCAID), notRecorded(e.DocRelationship), notRecorded(e.DocLife), notRecorded(e.DocPhoto),
+			e.VerificationStatus, e.Source, check)
 	}
 	_, _ = book.NewSheet("Notice")
 	_ = book.SetCellValue("Notice", "A1", "RESTRICTED: contains representative details. Handle under the Data Privacy Act of 2012. This export was audit-logged.")
