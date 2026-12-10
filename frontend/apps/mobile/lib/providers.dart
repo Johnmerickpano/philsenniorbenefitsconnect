@@ -8,6 +8,7 @@ import 'package:psbc_ui/psbc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'payout_watch.dart';
+import 'proxy_watch.dart';
 
 /// API base URL, set at build time:
 ///   flutter run --dart-define-from-file=config/dev.json
@@ -23,6 +24,18 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) => throw Uni
 
 /// Tells when a senior's payout schedule changed since this phone last showed it.
 final payoutWatchProvider = Provider<PayoutWatch>((ref) => PayoutWatch(ref.watch(sharedPreferencesProvider)));
+
+/// Tells when the representative request changed since this phone last showed it.
+final proxyWatchProvider = Provider<ProxyWatch>((ref) => ProxyWatch(ref.watch(sharedPreferencesProvider)));
+
+/// The OSCA ID and birth date of the record being viewed. Kept in memory only
+/// (never saved on the phone); needed to ask for the representative status.
+typedef SeniorLogin = ({String oscaId, String birthDate});
+
+/// The representative card and latest request of one senior (refreshed on open).
+final proxyStatusProvider = FutureProvider.autoDispose.family<ProxyStatus, SeniorLogin>(
+  (ref, login) => ref.read(lookupApiProvider).proxyStatus(oscaId: login.oscaId, birthDate: login.birthDate),
+);
 
 class LanguageNotifier extends Notifier<AppLanguage> {
   @override

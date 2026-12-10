@@ -3,11 +3,27 @@ import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
 import 'payout_watch.dart';
+import 'providers.dart';
+import 'proxy_screens.dart';
+import 'proxy_watch.dart';
 
-/// Record result: beneficiary info, next payout and proxy guidance.
+/// Record result: beneficiary info, next payout and the representative card.
 class ResultScreen extends StatelessWidget {
-  const ResultScreen({super.key, required this.result, this.payoutChange = PayoutChange.none});
+  const ResultScreen({
+    super.key,
+    required this.result,
+    this.payoutChange = PayoutChange.none,
+    this.login,
+    this.proxyNotice,
+  });
   final LookupResult result;
+
+  /// OSCA ID and birth date typed by the senior (memory only), for the
+  /// representative request screens.
+  final SeniorLogin? login;
+
+  /// A change of the representative request since this phone last checked.
+  final ProxyNotice? proxyNotice;
 
   /// Whether the payout schedule changed since this phone last showed it.
   final PayoutChange payoutChange;
@@ -65,7 +81,11 @@ class ResultScreen extends StatelessWidget {
                   else
                     _NotEligibleCard(reason: result.eligibilityReason),
                   const SizedBox(height: 16),
-                  const _ProxyGuidance(),
+                  RepresentativeCard(
+                    login: login ?? (oscaId: result.oscaId, birthDate: ''),
+                    initial: result.proxy,
+                    notice: proxyNotice,
+                  ),
                   const SizedBox(height: 30),
                   const OscaFooter(),
                 ],
@@ -438,132 +458,6 @@ class _NotEligibleCard extends StatelessWidget {
       message: context.tr(message),
       background: PsbcColors.warningBg,
       foreground: PsbcColors.warning,
-    );
-  }
-}
-
-/// Collapsible checklist of what a representative must bring.
-class _ProxyGuidance extends StatefulWidget {
-  const _ProxyGuidance();
-
-  @override
-  State<_ProxyGuidance> createState() => _ProxyGuidanceState();
-}
-
-class _ProxyGuidanceState extends State<_ProxyGuidance> {
-  bool _open = true;
-
-  static const _items = [
-    'Original OSCA Senior ID Card',
-    'Valid Government-issued ID of Authorized Representative',
-    'Signed Authorization Letter or Barangay Certificate of Representation',
-    'Medical Certificate (if required)',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return PsbcCard(
-      radius: PsbcRadii.xl,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(PsbcRadii.xl),
-            onTap: () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 22, 14, 18),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: const BoxDecoration(color: PsbcColors.mint, shape: BoxShape.circle),
-                    child: const Icon(Icons.group_rounded, color: PsbcColors.primary),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.tr('Representative / Proxy Claim Guidance'),
-                          style: t.titleLarge!.copyWith(color: PsbcColors.primaryInk),
-                        ),
-                        const SizedBox(height: 8),
-                        Pill(
-                          context.tr('Official requirement'),
-                          background: PsbcColors.cream,
-                          foreground: PsbcColors.textMuted,
-                          border: PsbcColors.border,
-                          radius: PsbcRadii.pill,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Semantics(
-                    label: context.tr(_open ? 'Hide' : 'Show'),
-                    child: AnimatedRotation(
-                      turns: _open ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(Icons.expand_more_rounded, size: 30, color: PsbcColors.textMuted),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: !_open
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          context.tr(
-                            'For senior citizens who cannot come in person due to illness or physical disability, an authorized representative may collect the pension by bringing:',
-                          ),
-                          style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted),
-                        ),
-                        const SizedBox(height: 14),
-                        for (final item in _items)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: PsbcColors.cream,
-                              borderRadius: BorderRadius.circular(PsbcRadii.md),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.check_circle, color: PsbcColors.primary, size: 26),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    context.tr(item),
-                                    style: t.bodyLarge!.copyWith(color: PsbcColors.primaryInk),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -162,7 +162,7 @@ void main() {
     );
   });
 
-  testWidgets('result shows eligibility, payout and proxy guidance', (tester) async {
+  testWidgets('result shows eligibility, payout and the representative card', (tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     addTearDown(tester.view.reset);
     final result = LookupResult({
@@ -184,7 +184,8 @@ void main() {
     expect(find.text('ELIGIBLE'), findsOneWidget);
     expect(find.text('Dec 7, 2026 (9:00 AM)'), findsOneWidget);
     expect(find.text('₱3,000.00'), findsOneWidget);
-    expect(find.text('Original OSCA Senior ID Card'), findsOneWidget);
+    expect(find.text('My representative'), findsOneWidget);
+    expect(find.text('Request a representative'), findsOneWidget);
   });
 
   testWidgets('result without a published payout says so (in Bisaya)', (tester) async {

@@ -200,6 +200,7 @@ const Map<String, Map<AppLanguage, String>> translations = {
   'Beneficiary Records': {AppLanguage.ceb: 'Mga Rekord sa Benepisyaryo', AppLanguage.fil: 'Mga Rekord ng Benepisyaryo'},
   'Review Queue': {AppLanguage.ceb: 'Pila sa Pagsusi', AppLanguage.fil: 'Pila ng Pagsusuri'},
   'Proxy & Bedridden': {AppLanguage.ceb: 'Proxy ug Naghigda', AppLanguage.fil: 'Proxy at Nakaratay'},
+  'Proxy Requests': {AppLanguage.ceb: 'Mga Hangyo sa Proxy', AppLanguage.fil: 'Mga Kahilingan sa Proxy'},
   'Excel Batch & Reports': {AppLanguage.ceb: 'Excel Batch ug mga Report', AppLanguage.fil: 'Excel Batch at mga Ulat'},
   'Payout Schedules': {AppLanguage.ceb: 'Mga Iskedyul sa Payout', AppLanguage.fil: 'Mga Iskedyul ng Payout'},
   'Staff Access': {AppLanguage.ceb: 'Access sa Kawani', AppLanguage.fil: 'Access ng Kawani'},
@@ -390,4 +391,307 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.fil:
         'Wala pang iskedyul ng payout para sa iyo ngayon. Pakisuri muli mamaya o pumunta sa opisina ng OSCA.',
   },
+  // ---------- Senior citizen app: representative (proxy) requests ----------
+  'My representative': {AppLanguage.ceb: 'Akong representante', AppLanguage.fil: 'Aking kinatawan'},
+  'If you cannot go to the payout yourself, you can ask OSCA to register one person to claim for you.': {
+    AppLanguage.ceb:
+        'Kung dili ka makaadto sa payout, mahimo nimong hangyoon ang OSCA nga magparehistro og usa ka tawo nga mokuha para nimo.',
+    AppLanguage.fil:
+        'Kung hindi ka makakapunta sa payout, maaari mong hilingin sa OSCA na irehistro ang isang tao na kukuha para sa iyo.',
+  },
+  'Please visit the OSCA office to register a representative.': {
+    AppLanguage.ceb: 'Palihug adto sa opisina sa OSCA aron magparehistro og representante.',
+    AppLanguage.fil: 'Pakipunta sa opisina ng OSCA para magrehistro ng kinatawan.',
+  },
+  'Request a representative': {AppLanguage.ceb: 'Mangayo og representante', AppLanguage.fil: 'Humiling ng kinatawan'},
+  'Send a new request': {AppLanguage.ceb: 'Magpadala og bag-ong hangyo', AppLanguage.fil: 'Magpadala ng bagong kahilingan'},
+  'See request status': {AppLanguage.ceb: 'Tan-awa ang kahimtang sa hangyo', AppLanguage.fil: 'Tingnan ang katayuan ng kahilingan'},
+  'Fix and send again': {AppLanguage.ceb: 'Ayoha ug ipadala pag-usab', AppLanguage.fil: 'Ayusin at ipadala muli'},
+  'Notices ({n})': {AppLanguage.ceb: 'Mga pahibalo ({n})', AppLanguage.fil: 'Mga abiso ({n})'},
+  'Notices': {AppLanguage.ceb: 'Mga pahibalo', AppLanguage.fil: 'Mga abiso'},
+  'No notices yet.': {AppLanguage.ceb: 'Wala pay pahibalo.', AppLanguage.fil: 'Wala pang abiso.'},
+  'Requested in this app': {AppLanguage.ceb: 'Gihangyo pinaagi niining app', AppLanguage.fil: 'Hiniling gamit ang app na ito'},
+  'Registered at the OSCA office': {
+    AppLanguage.ceb: 'Narehistro sa opisina sa OSCA',
+    AppLanguage.fil: 'Nairehistro sa opisina ng OSCA',
+  },
+  'Reference no.': {AppLanguage.ceb: 'Reference no.', AppLanguage.fil: 'Reference no.'},
+  'You can send a new request after {date}.': {
+    AppLanguage.ceb: 'Makapadala ka og bag-ong hangyo human sa {date}.',
+    AppLanguage.fil: 'Maaari kang magpadala ng bagong kahilingan pagkatapos ng {date}.',
+  },
+  'Message from OSCA': {AppLanguage.ceb: 'Mensahe gikan sa OSCA', AppLanguage.fil: 'Mensahe mula sa OSCA'},
+  // Statuses
+  'Being reviewed': {AppLanguage.ceb: 'Gisusi pa', AppLanguage.fil: 'Sinusuri pa'},
+  'Needs a fix': {AppLanguage.ceb: 'Kinahanglan ayohon', AppLanguage.fil: 'Kailangang ayusin'},
+  'Not approved': {AppLanguage.ceb: 'Wala giaprobahan', AppLanguage.fil: 'Hindi inaprubahan'},
+  'Approved': {AppLanguage.ceb: 'Giaprobahan', AppLanguage.fil: 'Inaprubahan'},
+  'Approved: bring the documents': {
+    AppLanguage.ceb: 'Giaprobahan: dad-a ang mga dokumento',
+    AppLanguage.fil: 'Inaprubahan: dalhin ang mga dokumento',
+  },
+  'Documents being checked': {AppLanguage.ceb: 'Gisusi ang mga dokumento', AppLanguage.fil: 'Sinusuri ang mga dokumento'},
+  'No longer authorized': {AppLanguage.ceb: 'Dili na awtorisado', AppLanguage.fil: 'Hindi na awtorisado'},
+  'No representative': {AppLanguage.ceb: 'Walay representante', AppLanguage.fil: 'Walang kinatawan'},
+  // Notices
+  'Your representative request is being reviewed': {
+    AppLanguage.ceb: 'Gisusi ang imong hangyo alang sa representante',
+    AppLanguage.fil: 'Sinusuri ang iyong kahilingan para sa kinatawan',
+  },
+  'OSCA asks you to fix your representative request': {
+    AppLanguage.ceb: 'Gihangyo sa OSCA nga ayohon nimo ang imong hangyo alang sa representante',
+    AppLanguage.fil: 'Hinihiling ng OSCA na ayusin mo ang iyong kahilingan para sa kinatawan',
+  },
+  'Your representative request was not approved': {
+    AppLanguage.ceb: 'Wala giaprobahan ang imong hangyo alang sa representante',
+    AppLanguage.fil: 'Hindi inaprubahan ang iyong kahilingan para sa kinatawan',
+  },
+  'Your representative request was approved': {
+    AppLanguage.ceb: 'Giaprobahan ang imong hangyo alang sa representante',
+    AppLanguage.fil: 'Inaprubahan ang iyong kahilingan para sa kinatawan',
+  },
+  "OSCA is checking your representative's documents": {
+    AppLanguage.ceb: 'Gisusi sa OSCA ang mga dokumento sa imong representante',
+    AppLanguage.fil: 'Sinusuri ng OSCA ang mga dokumento ng iyong kinatawan',
+  },
+  'Your representative can now claim for you': {
+    AppLanguage.ceb: 'Makakuha na ang imong representante para nimo',
+    AppLanguage.fil: 'Maaari nang kumuha ang iyong kinatawan para sa iyo',
+  },
+  'Your representative is no longer authorized': {
+    AppLanguage.ceb: 'Dili na awtorisado ang imong representante',
+    AppLanguage.fil: 'Hindi na awtorisado ang iyong kinatawan',
+  },
+  'Your representative information changed': {
+    AppLanguage.ceb: 'Nausab ang impormasyon sa imong representante',
+    AppLanguage.fil: 'Nagbago ang impormasyon ng iyong kinatawan',
+  },
+  'OSCA staff will check it. Please wait for the result.': {
+    AppLanguage.ceb: 'Susihon kini sa kawani sa OSCA. Palihug hulat sa resulta.',
+    AppLanguage.fil: 'Susuriin ito ng kawani ng OSCA. Pakihintay ang resulta.',
+  },
+  'Open the request to see what to fix, then send it again.': {
+    AppLanguage.ceb: 'Ablihi ang hangyo aron makita kung unsay ayohon, unya ipadala pag-usab.',
+    AppLanguage.fil: 'Buksan ang kahilingan para makita ang aayusin, pagkatapos ay ipadala muli.',
+  },
+  'Open the request to see the reason. You may visit the OSCA office for help.': {
+    AppLanguage.ceb: 'Ablihi ang hangyo aron makita ang hinungdan. Mahimo kang moadto sa opisina sa OSCA alang sa tabang.',
+    AppLanguage.fil: 'Buksan ang kahilingan para makita ang dahilan. Maaari kang pumunta sa opisina ng OSCA para sa tulong.',
+  },
+  'Your representative must bring the documents to the OSCA office.': {
+    AppLanguage.ceb: 'Kinahanglan dad-on sa imong representante ang mga dokumento sa opisina sa OSCA.',
+    AppLanguage.fil: 'Kailangang dalhin ng iyong kinatawan ang mga dokumento sa opisina ng OSCA.',
+  },
+  'Please wait while OSCA checks the documents.': {
+    AppLanguage.ceb: 'Palihug hulat samtang gisusi sa OSCA ang mga dokumento.',
+    AppLanguage.fil: 'Pakihintay habang sinusuri ng OSCA ang mga dokumento.',
+  },
+  'Your representative may now claim your payout. They must bring your OSCA ID card.': {
+    AppLanguage.ceb: 'Makakuha na sa imong payout ang imong representante. Kinahanglan nilang dad-on ang imong OSCA ID card.',
+    AppLanguage.fil: 'Maaari nang kunin ng iyong kinatawan ang iyong payout. Kailangan nilang dalhin ang iyong OSCA ID card.',
+  },
+  'Please visit the OSCA office if you need a new representative.': {
+    AppLanguage.ceb: 'Palihug adto sa opisina sa OSCA kung kinahanglan nimo og bag-ong representante.',
+    AppLanguage.fil: 'Pakipunta sa opisina ng OSCA kung kailangan mo ng bagong kinatawan.',
+  },
+  'Open the request to see the details.': {
+    AppLanguage.ceb: 'Ablihi ang hangyo aron makita ang mga detalye.',
+    AppLanguage.fil: 'Buksan ang kahilingan para makita ang mga detalye.',
+  },
+  // Relationships
+  'Husband or wife': {AppLanguage.ceb: 'Bana o asawa', AppLanguage.fil: 'Asawa'},
+  'Son': {AppLanguage.ceb: 'Anak nga lalaki', AppLanguage.fil: 'Anak na lalaki'},
+  'Daughter': {AppLanguage.ceb: 'Anak nga babaye', AppLanguage.fil: 'Anak na babae'},
+  'Grandchild': {AppLanguage.ceb: 'Apo', AppLanguage.fil: 'Apo'},
+  'Brother or sister': {AppLanguage.ceb: 'Igsoon', AppLanguage.fil: 'Kapatid'},
+  'Parent': {AppLanguage.ceb: 'Ginikanan', AppLanguage.fil: 'Magulang'},
+  'Parent-in-law': {AppLanguage.ceb: 'Ugangan', AppLanguage.fil: 'Biyenan'},
+  'Son-in-law or daughter-in-law': {AppLanguage.ceb: 'Umagad', AppLanguage.fil: 'Manugang'},
+  'Niece': {AppLanguage.ceb: 'Pag-umangkon nga babaye', AppLanguage.fil: 'Pamangkin na babae'},
+  'Nephew': {AppLanguage.ceb: 'Pag-umangkon nga lalaki', AppLanguage.fil: 'Pamangkin na lalaki'},
+  'Other relative': {AppLanguage.ceb: 'Laing paryente', AppLanguage.fil: 'Ibang kamag-anak'},
+  'Caregiver': {AppLanguage.ceb: 'Tig-atiman', AppLanguage.fil: 'Tagapag-alaga'},
+  'Neighbor': {AppLanguage.ceb: 'Silingan', AppLanguage.fil: 'Kapitbahay'},
+  'In-law': {AppLanguage.ceb: 'Ugangan o umagad', AppLanguage.fil: 'Biyenan o manugang'},
+  'Other': {AppLanguage.ceb: 'Uban pa', AppLanguage.fil: 'Iba pa'},
+  // Conditions
+  'Bedridden': {AppLanguage.ceb: 'Naghigda na lang (bedridden)', AppLanguage.fil: 'Nakaratay (bedridden)'},
+  'Seriously ill': {AppLanguage.ceb: 'Grabe ang sakit', AppLanguage.fil: 'Malubha ang sakit'},
+  'Cannot walk or travel': {AppLanguage.ceb: 'Dili makalakaw o makabiyahe', AppLanguage.fil: 'Hindi makalakad o makabiyahe'},
+  'Other reason': {AppLanguage.ceb: 'Laing hinungdan', AppLanguage.fil: 'Ibang dahilan'},
+  // Timeline
+  'Request sent': {AppLanguage.ceb: 'Napadala ang hangyo', AppLanguage.fil: 'Naipadala ang kahilingan'},
+  'Fixed and sent again': {AppLanguage.ceb: 'Naayo ug napadala pag-usab', AppLanguage.fil: 'Inayos at ipinadala muli'},
+  'OSCA asked for a fix': {AppLanguage.ceb: 'Gihangyo sa OSCA nga ayohon', AppLanguage.fil: 'Humiling ang OSCA na ayusin'},
+  'Approved by OSCA': {AppLanguage.ceb: 'Giaprobahan sa OSCA', AppLanguage.fil: 'Inaprubahan ng OSCA'},
+  'Timeline': {AppLanguage.ceb: 'Kasaysayan', AppLanguage.fil: 'Kasaysayan'},
+  // Intro
+  'A representative is one trusted person who may claim your pension for you when you are too ill or weak to go to the payout.': {
+    AppLanguage.ceb:
+        'Ang representante usa ka tawo nga imong gisaligan nga mahimong mokuha sa imong pensyon kung masakiton o huyang ka kaayo aron moadto sa payout.',
+    AppLanguage.fil:
+        'Ang kinatawan ay isang taong pinagkakatiwalaan mo na maaaring kumuha ng iyong pensiyon kapag masyado kang may sakit o mahina para pumunta sa payout.',
+  },
+  'Who can be your representative': {
+    AppLanguage.ceb: 'Kinsa ang mahimong imong representante',
+    AppLanguage.fil: 'Sino ang maaaring maging kinatawan mo',
+  },
+  'Your husband or wife, child, grandchild, brother or sister, parent, or in-law.': {
+    AppLanguage.ceb: 'Imong bana o asawa, anak, apo, igsoon, ginikanan, ugangan o umagad.',
+    AppLanguage.fil: 'Ang iyong asawa, anak, apo, kapatid, magulang, biyenan o manugang.',
+  },
+  'Another person may be allowed, but OSCA will ask for a barangay caretaker certificate.': {
+    AppLanguage.ceb: 'Mahimo ang laing tawo, apan mangayo ang OSCA og barangay caretaker certificate.',
+    AppLanguage.fil: 'Maaaring payagan ang ibang tao, pero hihingi ang OSCA ng barangay caretaker certificate.',
+  },
+  'You can have only one representative.': {
+    AppLanguage.ceb: 'Usa lang ka representante ang mahimo nimo.',
+    AppLanguage.fil: 'Isa lang ang maaari mong maging kinatawan.',
+  },
+  'What your representative will bring to OSCA': {
+    AppLanguage.ceb: 'Unsay dad-on sa imong representante sa OSCA',
+    AppLanguage.fil: 'Ano ang dadalhin ng iyong kinatawan sa OSCA',
+  },
+  'Your OSCA Senior ID card': {AppLanguage.ceb: 'Imong OSCA Senior ID card', AppLanguage.fil: 'Ang iyong OSCA Senior ID card'},
+  "The representative's valid government ID": {
+    AppLanguage.ceb: 'Balido nga government ID sa representante',
+    AppLanguage.fil: 'Balidong government ID ng kinatawan',
+  },
+  'An authorization letter signed or thumbmarked by you': {
+    AppLanguage.ceb: 'Authorization letter nga imong gipirmahan o gi-thumbmark',
+    AppLanguage.fil: 'Authorization letter na pinirmahan o may thumbmark mo',
+  },
+  'A recent photo of you and the representative together': {
+    AppLanguage.ceb: 'Bag-ong litrato nimo ug sa representante nga magkauban',
+    AppLanguage.fil: 'Bagong larawan mo at ng kinatawan nang magkasama',
+  },
+  'A medical certificate, if you are bedridden or ill': {
+    AppLanguage.ceb: 'Medical certificate, kung naghigda ka na lang o masakiton',
+    AppLanguage.fil: 'Medical certificate, kung nakaratay ka o may sakit',
+  },
+  'It takes about 3 minutes': {AppLanguage.ceb: 'Mga 3 ka minuto lang', AppLanguage.fil: 'Mga 3 minuto lang'},
+  'You will answer 3 short steps. OSCA staff will review your request.': {
+    AppLanguage.ceb: 'Motubag ka og 3 ka mubong lakang. Susihon sa kawani sa OSCA ang imong hangyo.',
+    AppLanguage.fil: 'Sasagutin mo ang 3 maikling hakbang. Susuriin ng kawani ng OSCA ang iyong kahilingan.',
+  },
+  'Start': {AppLanguage.ceb: 'Sugdi', AppLanguage.fil: 'Simulan'},
+  // Form
+  'Fix your request': {AppLanguage.ceb: 'Ayoha ang imong hangyo', AppLanguage.fil: 'Ayusin ang iyong kahilingan'},
+  'Step {n} of 3': {AppLanguage.ceb: 'Lakang {n} sa 3', AppLanguage.fil: 'Hakbang {n} sa 3'},
+  "The senior's condition": {AppLanguage.ceb: 'Kahimtang sa senior', AppLanguage.fil: 'Kalagayan ng senior'},
+  'The representative': {AppLanguage.ceb: 'Ang representante', AppLanguage.fil: 'Ang kinatawan'},
+  'Check and send': {AppLanguage.ceb: 'Susiha ug ipadala', AppLanguage.fil: 'Suriin at ipadala'},
+  'Next': {AppLanguage.ceb: 'Sunod', AppLanguage.fil: 'Susunod'},
+  'Send request': {AppLanguage.ceb: 'Ipadala ang hangyo', AppLanguage.fil: 'Ipadala ang kahilingan'},
+  'Sending…': {AppLanguage.ceb: 'Gipadala…', AppLanguage.fil: 'Ipinapadala…'},
+  'Why can the senior not go to the payout?': {
+    AppLanguage.ceb: 'Nganong dili makaadto ang senior sa payout?',
+    AppLanguage.fil: 'Bakit hindi makakapunta ang senior sa payout?',
+  },
+  'Describe the condition': {AppLanguage.ceb: 'Ihulagway ang kahimtang', AppLanguage.fil: 'Ilarawan ang kalagayan'},
+  'More details (optional)': {AppLanguage.ceb: 'Dugang detalye (opsyonal)', AppLanguage.fil: 'Dagdag na detalye (opsyonal)'},
+  'Ask OSCA staff to visit the senior at home': {
+    AppLanguage.ceb: 'Hangyoa ang kawani sa OSCA nga bisitahon ang senior sa balay',
+    AppLanguage.fil: 'Hilingin sa kawani ng OSCA na bisitahin ang senior sa bahay',
+  },
+  'Full name of the representative': {
+    AppLanguage.ceb: 'Tibuok ngalan sa representante',
+    AppLanguage.fil: 'Buong pangalan ng kinatawan',
+  },
+  'Relationship to the senior': {AppLanguage.ceb: 'Relasyon sa senior', AppLanguage.fil: 'Kaugnayan sa senior'},
+  'OSCA will ask for a barangay caretaker certificate': {
+    AppLanguage.ceb: 'Mangayo ang OSCA og barangay caretaker certificate',
+    AppLanguage.fil: 'Hihingi ang OSCA ng barangay caretaker certificate',
+  },
+  'This person is not a close relative. OSCA staff will decide.': {
+    AppLanguage.ceb: 'Dili duol nga paryente kini nga tawo. Ang kawani sa OSCA ang modesisyon.',
+    AppLanguage.fil: 'Hindi malapit na kamag-anak ang taong ito. Ang kawani ng OSCA ang magpapasya.',
+  },
+  "Representative's mobile number": {
+    AppLanguage.ceb: 'Mobile number sa representante',
+    AppLanguage.fil: 'Mobile number ng kinatawan',
+  },
+  "Representative's valid ID": {AppLanguage.ceb: 'Balido nga ID sa representante', AppLanguage.fil: 'Balidong ID ng kinatawan'},
+  'ID number': {AppLanguage.ceb: 'Numero sa ID', AppLanguage.fil: 'Numero ng ID'},
+  'Only the last 4 characters are kept.': {
+    AppLanguage.ceb: 'Ang katapusang 4 ka karakter lang ang tipigan.',
+    AppLanguage.fil: 'Ang huling 4 na karakter lang ang itatago.',
+  },
+  'Condition': {AppLanguage.ceb: 'Kahimtang', AppLanguage.fil: 'Kalagayan'},
+  'Home visit': {AppLanguage.ceb: 'Pagbisita sa balay', AppLanguage.fil: 'Pagbisita sa bahay'},
+  'Yes': {AppLanguage.ceb: 'Oo', AppLanguage.fil: 'Oo'},
+  'No': {AppLanguage.ceb: 'Dili', AppLanguage.fil: 'Hindi'},
+  'Representative': {AppLanguage.ceb: 'Representante', AppLanguage.fil: 'Kinatawan'},
+  'Relationship': {AppLanguage.ceb: 'Relasyon', AppLanguage.fil: 'Kaugnayan'},
+  'Mobile number': {AppLanguage.ceb: 'Mobile number', AppLanguage.fil: 'Mobile number'},
+  'Valid ID': {AppLanguage.ceb: 'Balido nga ID', AppLanguage.fil: 'Balidong ID'},
+  'I confirm that this information is true and that I chose this person myself.': {
+    AppLanguage.ceb: 'Akong gipamatud-an nga tinuod kini nga impormasyon ug ako mismo ang mipili niining tawhana.',
+    AppLanguage.fil: 'Pinapatunayan ko na totoo ang impormasyong ito at ako mismo ang pumili sa taong ito.',
+  },
+  "Choose the senior's condition.": {
+    AppLanguage.ceb: 'Pilia ang kahimtang sa senior.',
+    AppLanguage.fil: 'Piliin ang kalagayan ng senior.',
+  },
+  "Describe the senior's condition.": {
+    AppLanguage.ceb: 'Ihulagway ang kahimtang sa senior.',
+    AppLanguage.fil: 'Ilarawan ang kalagayan ng senior.',
+  },
+  "Enter the representative's full name.": {
+    AppLanguage.ceb: 'Isulat ang tibuok ngalan sa representante.',
+    AppLanguage.fil: 'Ilagay ang buong pangalan ng kinatawan.',
+  },
+  'Choose the relationship.': {AppLanguage.ceb: 'Pilia ang relasyon.', AppLanguage.fil: 'Piliin ang kaugnayan.'},
+  'Enter a mobile number like 09171234567.': {
+    AppLanguage.ceb: 'Isulat ang mobile number sama sa 09171234567.',
+    AppLanguage.fil: 'Ilagay ang mobile number tulad ng 09171234567.',
+  },
+  "Choose the representative's valid ID.": {
+    AppLanguage.ceb: 'Pilia ang balido nga ID sa representante.',
+    AppLanguage.fil: 'Piliin ang balidong ID ng kinatawan.',
+  },
+  'Enter the ID number exactly as printed.': {
+    AppLanguage.ceb: 'Isulat ang numero sa ID sama gyud sa naka-imprenta.',
+    AppLanguage.fil: 'Ilagay ang numero ng ID nang eksakto gaya ng nakalimbag.',
+  },
+  'Please confirm that the information is true.': {
+    AppLanguage.ceb: 'Palihug pamatud-i nga tinuod ang impormasyon.',
+    AppLanguage.fil: 'Pakipatunayan na totoo ang impormasyon.',
+  },
+  'Use at most 200 characters.': {
+    AppLanguage.ceb: 'Gamita ang dili molapas sa 200 ka karakter.',
+    AppLanguage.fil: 'Gumamit ng hindi hihigit sa 200 karakter.',
+  },
+  'Too many requests today. Please try again tomorrow or visit the OSCA office.': {
+    AppLanguage.ceb: 'Daghan na kaayong hangyo karong adlawa. Palihug sulayi pag-usab ugma o adto sa opisina sa OSCA.',
+    AppLanguage.fil: 'Masyadong maraming kahilingan ngayong araw. Pakisubukan muli bukas o pumunta sa opisina ng OSCA.',
+  },
+  // Success and status
+  'Your request was sent': {AppLanguage.ceb: 'Napadala ang imong hangyo', AppLanguage.fil: 'Naipadala ang iyong kahilingan'},
+  'Your fixed request was sent': {
+    AppLanguage.ceb: 'Napadala ang imong naayong hangyo',
+    AppLanguage.fil: 'Naipadala ang iyong inayos na kahilingan',
+  },
+  'What happens next': {AppLanguage.ceb: 'Unsay sunod mahitabo', AppLanguage.fil: 'Ano ang susunod'},
+  'OSCA staff will review your request.': {
+    AppLanguage.ceb: 'Susihon sa kawani sa OSCA ang imong hangyo.',
+    AppLanguage.fil: 'Susuriin ng kawani ng OSCA ang iyong kahilingan.',
+  },
+  'Open this app again to see the result.': {
+    AppLanguage.ceb: 'Ablihi pag-usab kini nga app aron makita ang resulta.',
+    AppLanguage.fil: 'Buksan muli ang app na ito para makita ang resulta.',
+  },
+  'When it is approved, your representative brings the documents to the OSCA office.': {
+    AppLanguage.ceb: 'Kung maaprobahan na, dad-on sa imong representante ang mga dokumento sa opisina sa OSCA.',
+    AppLanguage.fil: 'Kapag naaprubahan, dadalhin ng iyong kinatawan ang mga dokumento sa opisina ng OSCA.',
+  },
+  'Back to my record': {AppLanguage.ceb: 'Balik sa akong rekord', AppLanguage.fil: 'Bumalik sa aking rekord'},
+  'Representative request': {AppLanguage.ceb: 'Hangyo alang sa representante', AppLanguage.fil: 'Kahilingan para sa kinatawan'},
+  'You have not sent a representative request yet.': {
+    AppLanguage.ceb: 'Wala ka pay napadala nga hangyo alang sa representante.',
+    AppLanguage.fil: 'Hindi ka pa nagpapadala ng kahilingan para sa kinatawan.',
+  },
+  'Sent on': {AppLanguage.ceb: 'Gipadala niadtong', AppLanguage.fil: 'Ipinadala noong'},
+  'Try again': {AppLanguage.ceb: 'Sulayi pag-usab', AppLanguage.fil: 'Subukan muli'},
+  'Check again': {AppLanguage.ceb: 'Susiha pag-usab', AppLanguage.fil: 'Suriin muli'},
 };

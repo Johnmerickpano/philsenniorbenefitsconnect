@@ -151,9 +151,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(lookupProvider.notifier).reset();
         // Compare with the schedule this phone showed last time (for the "updated" notice).
         final change = ref.read(payoutWatchProvider).check(result.oscaId, result.eligible ? result.payout : null);
+        final proxyNotice = ref.read(proxyWatchProvider).check(result.oscaId, result.proxy);
+        // The typed birth date stays in memory, for the representative request screens.
+        final SeniorLogin login = (oscaId: _oscaId.text.trim(), birthDate: _birthDate ?? '');
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => ResultScreen(result: result, payoutChange: change),
+            builder: (_) => ResultScreen(result: result, payoutChange: change, login: login, proxyNotice: proxyNotice),
           ),
         );
       }
