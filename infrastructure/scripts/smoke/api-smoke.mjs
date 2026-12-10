@@ -42,7 +42,7 @@ ok(r.status === 403, 'other APIs blocked until password changed', r.status);
 r = await call('POST', '/api/v1/auth/change-password', { current_password: ADMIN_PW, new_password: NEW_PW });
 ok(r.status === 200 && r.json.must_change_password === false, 'password changed');
 r = await call('GET', '/api/v1/auth/me');
-ok(r.status === 200 && r.json.staff_id === 'OSCA-0001' && r.json.role_label === 'Administrator', 'me returns name, role label, staff ID', JSON.stringify(r.json));
+ok(r.status === 200 && r.json.staff_id === 'OSCA-0001' && r.json.role_label === 'OSCA Head', 'me returns name, role label, staff ID', JSON.stringify(r.json));
 r = await fetch(BASE + '/api/v1/meta', { method: 'GET', headers: { Cookie: `psbc_access=${jar.psbc_access}` } });
 ok(r.status === 200, 'GET with cookie works without client header');
 r = await fetch(BASE + '/api/v1/registry', { method: 'POST', headers: { Cookie: `psbc_access=${jar.psbc_access}`, 'Content-Type': 'application/json' }, body: '{}' });
@@ -111,15 +111,15 @@ ok(r.status === 200 && r.json.applied, 'non-verified status change applied immed
 r = await call('POST', `/api/v1/beneficiaries/${idC}/status`, { status: 'ACTIVE' });
 
 // --- Proxy registry ---
-r = await call('POST', '/api/v1/proxies', { beneficiary_id: idC, rep_name: 'Ana Garcia', relationship: 'DAUGHTER', id_type: 'PhilSys National ID', id_number: '1234-5678-4471', beneficiary_condition: 'BEDRIDDEN', home_visit: true, doc_letter: 'VERIFIED', doc_id: 'VERIFIED', doc_med: 'SUBMITTED' });
-ok(r.status === 201 && r.json.verification_status === 'PENDING', 'proxy registered (pending)');
+r = await call('POST', '/api/v1/proxies', { beneficiary_id: idC, rep_name: 'Ana Garcia', relationship: 'DAUGHTER', id_type: 'PhilSys National ID', id_number: '1234-5678-4471', beneficiary_condition: 'BEDRIDDEN', home_visit: true, doc_letter: 'VERIFIED', doc_id: 'VERIFIED', doc_med: 'SUBMITTED', doc_osca_id: 'VERIFIED', doc_relationship: 'VERIFIED', doc_photo: 'VERIFIED', doc_body_photo: 'VERIFIED' });
+ok(r.status === 201 && r.json.verification_status === 'PENDING', 'proxy registered (pending)', JSON.stringify(r.json));
 const repId = r.json.rep_id;
 r = await call('GET', '/api/v1/proxies');
 ok(r.json.data?.[0]?.id_masked === '••••4471' && !JSON.stringify(r.json).includes('1234-5678'), 'list shows masked ID only');
 r = await call('GET', `/api/v1/proxies/${idC}/${repId}`);
-ok(r.status === 200 && r.json.id_type === 'PhilSys', 'restricted details available to staff');
+ok(r.status === 200 && r.json.id_type === 'PhilSys National ID', 'restricted details available to staff', JSON.stringify(r.json));
 r = await call('PATCH', `/api/v1/proxies/${idC}/${repId}`, { doc_med: 'VERIFIED' });
-ok(r.status === 200 && r.json.verification_status === 'VERIFIED', 'docs verified -> VERIFIED');
+ok(r.status === 200 && r.json.verification_status === 'VERIFIED', 'docs verified -> VERIFIED', JSON.stringify(r.json));
 r = await call('PATCH', `/api/v1/proxies/${idC}/${repId}`, { home_visit: false });
 r = await call('GET', '/api/v1/proxies');
 ok(r.json.total === 1, 'registry row survives same-partition update');
@@ -139,11 +139,11 @@ ok(r.status === 200 && r.json.status === 'PUBLISHED', 'schedule published');
 lookup = await call('POST', '/api/v1/public/lookup', { osca_id: 'OSCA-2026-0003', birth_date: '1958-07-01' });
 ok(lookup.json.payout?.amount === '3000.00' && lookup.json.payout.venue_name && lookup.json.payout.time === '09:00', 'lookup shows published payout');
 const keys = Object.keys(lookup.json).sort().join(',');
-ok(keys === 'age,barangay,eligibility_reason,eligible,full_name,osca_id,payout', 'lookup returns only screen fields', keys);
+ok(keys === 'age,barangay,eligibility_reason,eligible,full_name,osca_id,payout,proxy', 'lookup returns only screen fields', keys);
 r = await call('POST', `/api/v1/payouts/${sid}/claims`, { osca_id: 'OSCA-2026-0003', method: 'REPRESENTATIVE' });
-ok(r.status === 201 && r.json.claims.REPRESENTATIVE === 1, 'proxy claim recorded');
+ok(r.status === 201 && r.json.claims.REPRESENTATIVE === 1, 'proxy claim recorded', JSON.stringify(r.json));
 r = await call('POST', `/api/v1/payouts/${sid}/claims`, { osca_id: 'OSCA-2026-0003', method: 'SELF' });
-ok(r.status === 409, 'double claim rejected');
+ok(r.status === 409, 'double claim rejected', JSON.stringify(r.json));
 
 // --- Public lookup privacy ---
 const anon = async (body) => { const res = await fetch(BASE + '/api/v1/public/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: res.status, json: await res.json() }; };
@@ -205,7 +205,7 @@ r = await call('PATCH', `/api/v1/staff/${(await call('GET', '/api/v1/auth/me')).
 ok(r.status === 400, 'admin cannot deactivate self');
 const adminJar = jar; jar = {};
 r = await call('POST', '/api/v1/auth/login', { username: 'ro@example.test', password: 'Temp-Passw0rd-142' });
-ok(r.status === 200 && r.json.user.role_label === 'Records Officer', 'Records Officer logs in by email');
+ok(r.status === 200 && r.json.user.role_label === 'Administrative Staff', 'Records Officer logs in by email', JSON.stringify(r.json));
 await call('POST', '/api/v1/auth/change-password', { current_password: 'Temp-Passw0rd-142', new_password: 'Officer-Passw0rd-142' });
 r = await call('GET', '/api/v1/staff');
 ok(r.status === 403, 'Records Officer blocked from Staff Access (backend)');

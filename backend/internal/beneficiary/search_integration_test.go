@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/testutil"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database"
 	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/database/schema"
+	"github.com/Johnmerickpano/philsenniorbenefitsconnect/internal/testutil"
 	"github.com/gocql/gocql"
 )
 

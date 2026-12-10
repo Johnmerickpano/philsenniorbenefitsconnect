@@ -1,7 +1,7 @@
 # Plan: Online proxy (authorized representative) registration
 
 Branch: `feature/online-proxy-registration` (from `ui-redesign-philsenior`, commit `8ebe1c3`).
-Status: **Phase 1, plan only. No code has been changed.**
+Status: **Implemented** (backend, dashboard and mobile app). The sections below are the original Phase 1 plan.
 
 ## 1. What the code does today (checked)
 
