@@ -224,7 +224,10 @@ class _RepresentativeCardState extends ConsumerState<RepresentativeCard> {
           if (p.repName.isNotEmpty) ...[
             Text(p.repName, style: t.titleLarge!.copyWith(color: PsbcColors.primaryInk)),
             if (p.relationship.isNotEmpty)
-              Text(relationshipText(context, p.relationship), style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted)),
+              Text(
+                relationshipText(context, p.relationship),
+                style: t.bodyLarge!.copyWith(color: PsbcColors.textMuted),
+              ),
             const SizedBox(height: 10),
           ],
           Text(
@@ -238,10 +241,7 @@ class _RepresentativeCardState extends ConsumerState<RepresentativeCard> {
             ),
           const SizedBox(height: 10),
           Text(context.tr(ProxyNotice(code, DateTime.now()).message), style: t.bodyLarge),
-          if (p.stage.isEmpty && p.staffNote.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _NoteBox(note: p.staffNote),
-          ],
+          if (p.stage.isEmpty && p.staffNote.isNotEmpty) ...[const SizedBox(height: 12), _NoteBox(note: p.staffNote)],
           if (p.requestStatus == 'DENIED' && p.stage.isEmpty && !p.canSubmit && p.canSubmitAfter != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -453,7 +453,10 @@ class _ProxyPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text(title, style: t.headlineSmall!.copyWith(color: PsbcColors.primaryInk, fontWeight: FontWeight.w800)),
+                  Text(
+                    title,
+                    style: t.headlineSmall!.copyWith(color: PsbcColors.primaryInk, fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 16),
                   ...children,
                   const SizedBox(height: 30),
@@ -479,7 +482,9 @@ Widget _checkLine(BuildContext context, String text, {IconData icon = Icons.chec
       children: [
         Icon(icon, color: PsbcColors.primary, size: 26),
         const SizedBox(width: 12),
-        Expanded(child: Text(context.tr(text), style: t.bodyLarge!.copyWith(color: PsbcColors.primaryInk))),
+        Expanded(
+          child: Text(context.tr(text), style: t.bodyLarge!.copyWith(color: PsbcColors.primaryInk)),
+        ),
       ],
     ),
   );
@@ -515,21 +520,6 @@ class ProxyIntroScreen extends StatelessWidget {
         ),
         _checkLine(context, 'You can have only one representative.', icon: Icons.person_rounded),
         const SizedBox(height: 14),
-        Text(context.tr('Official requirements (Bedridden Representative)'), style: t.titleMedium),
-        const SizedBox(height: 6),
-        Text(
-          context.tr('Prepare these first. In step 4 you send a photo of each one; the originals are brought to OSCA later.'),
-          style: t.bodyLarge,
-        ),
-        const SizedBox(height: 10),
-        for (final (i, r) in requirements.indexed)
-          _checkLine(context, '${i + 1}. ${context.tr(r.title)}', icon: Icons.description_outlined),
-        OutlinedButton.icon(
-          onPressed: () => showRequirementsDialog(context),
-          icon: const Icon(Icons.list_alt_rounded, size: 26),
-          label: Text(context.tr('See the full requirements')),
-        ),
-        const SizedBox(height: 14),
         InfoNotice(
           large: true,
           icon: Icons.schedule_rounded,
@@ -540,9 +530,8 @@ class ProxyIntroScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
-          onPressed: () => Navigator.of(
-            context,
-          ).pushReplacement(MaterialPageRoute(builder: (_) => ProxyFormScreen(login: login))),
+          onPressed: () =>
+              Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ProxyFormScreen(login: login))),
           icon: const Icon(Icons.arrow_forward_rounded, size: 26),
           label: Text(context.tr('Start')),
         ),
@@ -741,8 +730,11 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
       ref.read(proxyWatchProvider).remember(widget.login.oscaId, 'REQ:FOR_REVIEW');
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) =>
-              ProxySuccessScreen(login: widget.login, referenceNo: _reference ?? widget.fix!.referenceNo, resubmit: resubmit),
+          builder: (_) => ProxySuccessScreen(
+            login: widget.login,
+            referenceNo: _reference ?? widget.fix!.referenceNo,
+            resubmit: resubmit,
+          ),
         ),
       );
     } on ApiException catch (err) {
@@ -761,7 +753,8 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
           _error = err.message.isEmpty ? 'Something went wrong. Please try again.' : err.message;
         }
         if (_reference != null && !resubmit) {
-          _error = '${context.tr(_error ?? '')} ${context.tr('Your request was saved. Tap Send again to send the remaining files.')}';
+          _error =
+              '${context.tr(_error ?? '')} ${context.tr('Your request was saved. Tap Send again to send the remaining files.')}';
         }
       });
     }
@@ -926,8 +919,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
           errorText: _err('relationship'),
         ),
         items: [
-          for (final r in relationshipCodes)
-            DropdownMenuItem(value: r, child: Text(relationshipText(context, r))),
+          for (final r in relationshipCodes) DropdownMenuItem(value: r, child: Text(relationshipText(context, r))),
         ],
         onChanged: (v) => setState(() => _relationship = v),
       ),
@@ -958,10 +950,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
         initialValue: _idType,
         isExpanded: true,
         style: t.bodyLarge,
-        decoration: InputDecoration(
-          labelText: context.tr("Representative's valid ID"),
-          errorText: _err('id_type'),
-        ),
+        decoration: InputDecoration(labelText: context.tr("Representative's valid ID"), errorText: _err('id_type')),
         items: [for (final id in idTypes) DropdownMenuItem(value: id, child: Text(id))],
         onChanged: (v) => setState(() => _idType = v),
       ),
@@ -999,10 +988,13 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row('Condition', [
-              conditionText(context, _condition ?? ''),
-              if (_details.text.trim().isNotEmpty) _details.text.trim(),
-            ].join(': ')),
+            row(
+              'Condition',
+              [
+                conditionText(context, _condition ?? ''),
+                if (_details.text.trim().isNotEmpty) _details.text.trim(),
+              ].join(': '),
+            ),
             row('Home visit', context.tr(_homeVisit ? 'Yes' : 'No')),
             row('Representative', _name.text.trim()),
             row('Relationship', relationshipText(context, _relationship ?? '')),
@@ -1019,10 +1011,7 @@ class _ProxyFormScreenState extends ConsumerState<ProxyFormScreen> {
   List<Widget> _documentsStep(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return [
-      Text(
-        context.tr('Take a clear photo of each document, or choose a PDF or Word file.'),
-        style: t.bodyLarge,
-      ),
+      Text(context.tr('Take a clear photo of each document, or choose a PDF or Word file.'), style: t.bodyLarge),
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: () => showRequirementsDialog(context),
@@ -1128,7 +1117,9 @@ class ProxySuccessScreen extends StatelessWidget {
       children: [
         const Center(child: Icon(Icons.check_circle_rounded, color: PsbcColors.success, size: 88)),
         const SizedBox(height: 14),
-        Center(child: Text(context.tr('Reference no.'), style: t.titleMedium!.copyWith(color: PsbcColors.textMuted))),
+        Center(
+          child: Text(context.tr('Reference no.'), style: t.titleMedium!.copyWith(color: PsbcColors.textMuted)),
+        ),
         Center(
           child: SelectableText(
             referenceNo,
@@ -1147,9 +1138,8 @@ class ProxySuccessScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
-          onPressed: () => Navigator.of(
-            context,
-          ).pushReplacement(MaterialPageRoute(builder: (_) => ProxyStatusScreen(login: login))),
+          onPressed: () =>
+              Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ProxyStatusScreen(login: login))),
           icon: const Icon(Icons.timeline_rounded, size: 26),
           label: Text(context.tr('See request status')),
         ),
@@ -1180,7 +1170,10 @@ class ProxyStatusScreen extends ConsumerWidget {
       children: [
         ...status.when(
           loading: () => [
-            const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           ],
           error: (e, _) => [
             InfoNotice(
@@ -1204,13 +1197,9 @@ class ProxyStatusScreen extends ConsumerWidget {
           data: (s) {
             final r = s.request;
             if (r == null) {
-              return [
-                Text(context.tr('You have not sent a representative request yet.'), style: t.bodyLarge),
-              ];
+              return [Text(context.tr('You have not sent a representative request yet.'), style: t.bodyLarge)];
             }
-            final code = s.proxy != null && s.proxy!.stage.isNotEmpty
-                ? 'STAGE:${s.proxy!.stage}'
-                : 'REQ:${r.status}';
+            final code = s.proxy != null && s.proxy!.stage.isNotEmpty ? 'STAGE:${s.proxy!.stage}' : 'REQ:${r.status}';
             return [
               BigStatusPill(code),
               const SizedBox(height: 12),
@@ -1233,7 +1222,9 @@ class ProxyStatusScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => ProxyFormScreen(login: login, fix: r)),
+                    MaterialPageRoute(
+                      builder: (_) => ProxyFormScreen(login: login, fix: r),
+                    ),
                   ),
                   icon: const Icon(Icons.edit_rounded, size: 26),
                   label: Text(context.tr('Fix and send again')),
@@ -1268,7 +1259,9 @@ class ProxyStatusScreen extends ConsumerWidget {
                   OutlinedButton.icon(
                     onPressed: () async {
                       final sent = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(builder: (_) => ProxyAddDocumentsScreen(login: login, sent: r.files)),
+                        MaterialPageRoute(
+                          builder: (_) => ProxyAddDocumentsScreen(login: login, sent: r.files),
+                        ),
                       );
                       if (sent == true) ref.invalidate(proxyStatusProvider(login));
                     },

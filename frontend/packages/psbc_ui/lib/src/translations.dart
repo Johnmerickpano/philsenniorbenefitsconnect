@@ -733,10 +733,6 @@ const Map<String, Map<AppLanguage, String>> translations = {
     AppLanguage.fil: 'Sertipikasyon mula sa barangay na nagpapatunay na residente ang senior at talagang bedridden siya sa lugar na iyon.',
   },
   // Intro and steps
-  'Prepare these first. In step 4 you send a photo of each one; the originals are brought to OSCA later.': {
-    AppLanguage.ceb: 'Andama kini una. Sa lakang 4 magpadala ka og litrato sa matag usa; ang mga original dad-on sa OSCA unya.',
-    AppLanguage.fil: 'Ihanda muna ang mga ito. Sa hakbang 4 magpapadala ka ng larawan ng bawat isa; dadalhin sa OSCA ang mga orihinal mamaya.',
-  },
   'See the full requirements': {AppLanguage.ceb: 'Tan-awa ang tibuok requirements', AppLanguage.fil: 'Tingnan ang buong requirements'},
   '4 short steps': {AppLanguage.ceb: '4 ka mubong lakang', AppLanguage.fil: '4 na maikling hakbang'},
   'The senior, the representative, a check of the details, then the documents. OSCA staff will review your request.': {
