@@ -1,0 +1,23 @@
+# HTTPS certificate is obtained and renewed automatically (Let's Encrypt).
+{$PSBC_DOMAIN} {
+	encode gzip
+
+	@api path /api/* /health /health/*
+	handle @api {
+		reverse_proxy backend:8080
+	}
+
+	# Staff dashboard files, if uploaded to ./dashboard (optional).
+	handle {
+		root * /srv/dashboard
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

@@ -1,0 +1,24 @@
+name: psbc_dashboard
+description: OSCA staff web dashboard for PhilSenior Benefits Connect.
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+environment:
+  sdk: ^3.13.4
+dependencies:
+  flutter:
+    sdk: flutter
+  psbc_ui:
+  psbc_api:
+  go_router: ^16.2.0
+  intl: ^0.20.2
+  web: ^1.1.1
+  desktop_drop: ^0.6.1
+  flutter_riverpod: ^3.5.0
+dev_dependencies:
+  http: ^1.5.0
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true

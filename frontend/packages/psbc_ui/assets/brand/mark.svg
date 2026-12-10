@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="fig" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#6BD49A"/>
+      <stop offset="1" stop-color="#22955F"/>
+    </linearGradient>
+    <linearGradient id="hand" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0" stop-color="#1B8A57"/>
+      <stop offset="0.6" stop-color="#23975F"/>
+      <stop offset="1" stop-color="#4CC383"/>
+    </linearGradient>
+    <mask id="slit">
+      <rect width="100" height="100" fill="#fff"/>
+      <path d="M44 88 C 58 85, 72 82.5, 84 78 C 89 76, 93 74.5, 99 72" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <!-- left (taller) figure: head + crescent body = left lobe of the heart -->
+  <circle cx="35" cy="11" r="8.5" fill="url(#fig)"/>
+  <path fill="url(#fig)" d="M27 24 C 30 21.2, 40 21.2, 43.5 24.5 C 46 27, 47 29.5, 46.5 32
+       C 40 30, 33 32, 30 39 C 26.5 48, 31 60, 48 73.5
+       C 30 65, 19 54, 19.5 42 C 20 33, 23 26.5, 27 22.5 Z"/>
+  <!-- right (smaller) figure: head + crescent body = right lobe of the heart -->
+  <circle cx="64" cy="22.5" r="6.8" fill="url(#fig)"/>
+  <path fill="url(#fig)" d="M57 32 C 60 29.6, 68 29.6, 71 32.2 C 77 35.5, 80 42, 79 50
+       C 77.5 60, 66 68, 50 73.5
+       C 62 65, 70.5 56, 70 47.5 C 69.5 41.5, 64 38, 55.5 39.5 C 55 36, 55.8 33, 57.5 31 Z"/>
+  <!-- small child between them -->
+  <path fill="url(#fig)" d="M49.5 45 C 52 46, 52.5 48.5, 51 50.5 C 49 53.5, 48.6 58, 49.3 64
+       C 46.5 59, 46 53, 47.5 48.5 C 48 47, 48.6 45.8, 49.5 45 Z"/>
+  <!-- open hand -->
+  <path fill="url(#hand)" mask="url(#slit)" d="M3 85 C 12 77.5, 25 74, 38 75.5 C 47 76.5, 55 79.5, 62 82
+       C 70 78.5, 80 74.5, 89 73.5 C 93 73, 96 74, 97 75.5
+       C 91 80, 85 86, 77 91 C 66 97.5, 50 98.5, 36 96 C 22 93.5, 11 89.5, 3 85 Z"/>
+</svg>

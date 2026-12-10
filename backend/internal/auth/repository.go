@@ -81,8 +81,8 @@ func (r *Repository) CreateUser(
 user_id, username, password_hash, user_role, full_name,
 email, is_active, beneficiary_id, failed_login_count,
 locked_until, must_change_password, created_at, created_by,
-updated_at, last_login_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+updated_at, last_login_at, staff_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		user.UserID,
 		user.Username,
 		user.PasswordHash,
@@ -98,6 +98,7 @@ updated_at, last_login_at
 		user.CreatedBy,
 		user.UpdatedAt,
 		user.LastLoginAt,
+		user.StaffID,
 	).WithContext(ctx).Exec()
 
 	if err != nil {
@@ -116,13 +117,15 @@ updated_at, last_login_at
 	if isStaffRole(user.UserRole) {
 		err = r.session.Query(
 			`INSERT INTO staff_by_role (
-user_role, user_id, username, full_name, is_active
-) VALUES (?, ?, ?, ?, ?)`,
+user_role, user_id, username, full_name, is_active, staff_id, email
+) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			string(user.UserRole),
 			user.UserID,
 			user.Username,
 			user.FullName,
 			user.IsActive,
+			user.StaffID,
+			user.Email,
 		).WithContext(ctx).Exec()
 
 		if err != nil {
@@ -156,6 +159,13 @@ func (r *Repository) GetUserByUsername(
 	username = strings.TrimSpace(username)
 	if username == "" {
 		return nil, ErrUserNotFound
+	}
+
+	// Staff sign in with their staff ID or e-mail address.
+	if staffUserID, found, err := r.resolveStaffLogin(ctx, username); err != nil {
+		return nil, err
+	} else if found {
+		return r.GetUserByID(ctx, staffUserID)
 	}
 
 	var userID gocql.UUID
@@ -194,7 +204,7 @@ func (r *Repository) GetUserByID(
 user_id, username, password_hash, user_role, full_name,
 email, is_active, beneficiary_id, failed_login_count,
 locked_until, must_change_password, created_at, created_by,
-updated_at, last_login_at
+updated_at, last_login_at, staff_id
 FROM users_by_id WHERE user_id = ?`,
 		userID,
 	).WithContext(ctx).Scan(
@@ -213,6 +223,7 @@ FROM users_by_id WHERE user_id = ?`,
 		&user.CreatedBy,
 		&user.UpdatedAt,
 		&user.LastLoginAt,
+		&user.StaffID,
 	)
 
 	if errors.Is(err, gocql.ErrNotFound) {

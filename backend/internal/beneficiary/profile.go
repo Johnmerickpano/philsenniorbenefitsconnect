@@ -15,4 +15,6 @@ type BeneficiaryProfile struct {
 	Sex          *string
 	BarangayCode *string
 	BarangayName *string
+	CivilStatus  *string
+	NCSCRegNo    *string
 }

@@ -48,3 +48,19 @@ Dev: RF=1, single node. Production: 3+ nodes, RF=3. Migrations: `backend/migrati
 - Multi-table writes are not atomic across LWT boundaries; the repository layer must be idempotent and retry.
 - Name search is prefix-bucketed, not full-text; fuzzy matching is out of scope.
 - ScyllaDB is chosen as a project requirement; at OSCA scale a relational database would also work. The trade-off is documented here for the defense.
+
+## Migrations 006–011 (OSCA dashboard)
+006–009 were applied to the development database before they were committed. They were rebuilt from the live schema on 2026-11-27, and a fresh keyspace built from 001–011 is column-for-column identical to the live one.
+
+| Migration | Adds |
+|---|---|
+| 006_masterlist_fields | civil status, NCSC no., region/province/city on `beneficiaries_by_id`; `barangays_by_city` with the 47 Oroquieta barangays (reference data); `beneficiaries_by_ncsc` |
+| 007_id_sequences | `id_sequences` (LWT counters) |
+| 008_list_projection_fields | denormalized name/sex/civil status columns on the barangay and status listings |
+| 009_duplicate_detection | `beneficiaries_by_birth_date`, `beneficiaries_by_name_key`, `duplicate_pair_decisions` |
+| 010_osca_dashboard | staff ID/email login lookups; `payout_hold`/`last_claim_at`; city-wide listings `beneficiaries_city` (partition = city) and `beneficiaries_city_by_status` (partition = status) for "All barangays" and the status-tab counts; `beneficiaries_by_created_quarter`; proxy document chips and `proxy_registry` (partition = verification status); review-flag match score, evidence, staged `pending_status`; batch job type for exports; `app_settings` |
+| 011_payout_updated_at | `schedules_by_barangay.updated_at` ("Updated <date>" in the app) |
+
+Record statuses add `BEDRIDDEN_PROXY`, `DECEASED` and `TRANSFERRED` to the original set.
+
+**Numbered pagination:** ScyllaDB has no `OFFSET`, so the dashboard's page N is reached by walking N-1 paging states inside one partition. That is cheap at OSCA scale (tens of thousands of rows).

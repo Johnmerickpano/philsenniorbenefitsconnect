@@ -49,6 +49,8 @@ func (r *Repository) UpdateProfile(
 	updated.Sex = normalizeOptionalString(profile.Sex)
 	updated.BarangayCode = normalizeOptionalString(profile.BarangayCode)
 	updated.BarangayName = normalizeOptionalString(profile.BarangayName)
+	updated.CivilStatus = normalizeOptionalString(profile.CivilStatus)
+	updated.NCSCRegNo = normalizeOptionalString(profile.NCSCRegNo)
 
 	sortName := deriveSortName(&updated)
 	updated.SortName = &sortName
@@ -87,7 +89,7 @@ SET osca_id = ?, first_name = ?, middle_name = ?,
     last_name = ?, suffix = ?, sort_name = ?,
     birth_date = ?, sex = ?, barangay_code = ?,
     barangay_name = ?, updated_at = ?, updated_by = ?,
-    row_version = ?
+    row_version = ?, civil_status = ?, ncsc_reg_no = ?
 WHERE beneficiary_id = ?
 IF row_version = ?`,
 		updated.OSCAID,
@@ -103,6 +105,8 @@ IF row_version = ?`,
 		updated.UpdatedAt,
 		updated.UpdatedBy,
 		updated.RowVersion,
+		updated.CivilStatus,
+		updated.NCSCRegNo,
 		beneficiaryID,
 		expectedVersion,
 	).WithContext(ctx).MapScanCAS(map[string]interface{}{})
@@ -121,7 +125,7 @@ IF row_version = ?`,
 	// Refresh listing and search projections after the source update.
 	var projectionErr error
 
-	if current.BarangayCode != nil || updated.BarangayCode != nil {
+	{
 		for attempt := 1; attempt <= 2; attempt++ {
 			batch := r.session.NewBatch(gocql.LoggedBatch).WithContext(ctx)
 
