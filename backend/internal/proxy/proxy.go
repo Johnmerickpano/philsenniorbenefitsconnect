@@ -268,6 +268,30 @@ func (h *Handler) All(ctx context.Context, status string) ([]Entry, error) {
 	return entries, nil
 }
 
+// AllDetails returns the full (restricted) details of every registered
+// representative, in registry order, for the restricted export. The ID number
+// stays masked (only the last 4 characters are stored).
+func (h *Handler) AllDetails(ctx context.Context) ([]Details, error) {
+	entries, err := h.All(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Details, 0, len(entries))
+	for _, e := range entries {
+		bid, err1 := gocql.ParseUUID(e.BeneficiaryID)
+		rid, err2 := gocql.ParseUUID(e.RepID)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		d, _, err := h.loadDetails(ctx, bid, rid)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *d)
+	}
+	return out, nil
+}
+
 // Coverage returns how many seniors other than [exclude] the representative
 // already covers. Only active registrations count: revoked ones leave the registry.
 func (h *Handler) Coverage(ctx context.Context, who Identity, exclude gocql.UUID) (int, error) {
