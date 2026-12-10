@@ -271,6 +271,21 @@ func DocumentCheck(files []File) Check {
 	return Check{"DOCUMENTS", CheckOK, "Every required document was uploaded and accepted."}
 }
 
+// acceptedKeys are the checklist items (in checklist order) with at least one
+// accepted file: their digital copy was verified online.
+func acceptedKeys(files []File) []string {
+	keys := []string{}
+	for _, req := range Requirements {
+		for _, f := range files {
+			if f.DocKey == req.Key && f.Review == FileAccepted {
+				keys = append(keys, req.Key)
+				break
+			}
+		}
+	}
+	return keys
+}
+
 // ---------- Senior app ----------
 
 // openAppRequest is the senior's latest online request if files may still be

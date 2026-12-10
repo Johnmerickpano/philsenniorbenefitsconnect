@@ -256,9 +256,11 @@ func TestOnlineRequestFlowIntegration(t *testing.T) {
 		t.Fatalf("verify without documents must be refused: %d %s", rec.Code, rec.Body.String())
 	}
 	it.uploadAndAccept(b, r.RequestID)
-	if rec := decide(RequestVerified, ""); rec.Code != http.StatusOK {
-		t.Fatalf("verify: %d %s", rec.Code, rec.Body.String())
+	verifiedRec := decide(RequestVerified, "")
+	if verifiedRec.Code != http.StatusOK {
+		t.Fatalf("verify: %d %s", verifiedRec.Code, verifiedRec.Body.String())
 	}
+	defer it.checkHardcopyStage(b, r.ReferenceNo, verifiedRec.Body.Bytes())
 	view, request, err := it.h.SeniorStatus(it.ctx, b)
 	if err != nil || view.Stage != StageAwaitingDocuments || view.Source != SourceApp || request == nil ||
 		request.Status != RequestVerified {
@@ -276,6 +278,65 @@ func TestOnlineRequestFlowIntegration(t *testing.T) {
 	}
 	if n, _ := it.h.ActiveCount(it.ctx, b.BeneficiaryID); n != 1 {
 		t.Fatalf("verified request should register the representative, active = %d", n)
+	}
+}
+
+// checkHardcopyStage: a representative verified online waits for the paper
+// originals (digital copies marked), becomes Active with a quarter-long
+// validity once staff verify them, records a home visit, and only then has a
+// claim stub to print.
+func (it *integration) checkHardcopyStage(b *schema.Beneficiary, reference string, decision []byte) {
+	t := it.t
+	var body struct {
+		Request struct {
+			RepID string `json:"rep_id"`
+		} `json:"request"`
+	}
+	_ = json.Unmarshal(decision, &body)
+	rid, err := gocql.ParseUUID(body.Request.RepID)
+	if err != nil {
+		t.Fatalf("decision has no representative: %s", decision)
+	}
+	paths := map[string]string{"beneficiary": b.BeneficiaryID.String(), "rep": rid.String()}
+	url := "/api/v1/proxies/" + b.BeneficiaryID.String() + "/" + rid.String()
+
+	d, _, err := it.h.loadDetails(it.ctx, b.BeneficiaryID, rid)
+	if err != nil {
+		t.Fatalf("load details: %v", err)
+	}
+	if d.Stage != StageAwaitingDocuments || d.DocLetter != DocMissing || d.ValidUntil != nil || d.Validity != "" ||
+		d.ReferenceNo != reference || len(d.OnlineAccepted) != 7 {
+		t.Fatalf("awaiting hardcopy: %+v", d)
+	}
+	if rec := it.do(it.h.PrintStub, http.MethodPost, url+"/print", nil, paths); rec.Code != http.StatusConflict {
+		t.Fatalf("no stub before Active: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Staff cannot change the end date by hand.
+	if rec := it.do(it.h.Update, http.MethodPatch, url, map[string]any{"valid_until": "2030-01-01"}, paths); rec.Code !=
+		http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "valid_until") {
+		t.Fatalf("staff override: %d %s", rec.Code, rec.Body.String())
+	}
+
+	docs := map[string]any{"visit_status": VisitDone, "visited_on": manilaDate(time.Now()).Format("2006-01-02"),
+		"visit_notes": "Seen in bed with the daughter."}
+	for _, key := range []string{"doc_letter", "doc_id", "doc_med", "doc_osca_id", "doc_relationship", "doc_photo",
+		"doc_body_photo"} {
+		docs[key] = DocVerified
+	}
+	if rec := it.do(it.h.Update, http.MethodPatch, url, docs, paths); rec.Code != http.StatusOK {
+		t.Fatalf("originals verified: %d %s", rec.Code, rec.Body.String())
+	}
+	d, _, _ = it.h.loadDetails(it.ctx, b.BeneficiaryID, rid)
+	want := DefaultValidUntil(time.Now()).Format("2006-01-02")
+	if d.Stage != StageActive || d.ValidUntil == nil || *d.ValidUntil != want || d.Validity != ValidityCurrent ||
+		d.VisitStatus != VisitDone || d.VisitValidatedByName != "Integration Officer" || d.VisitedOn == nil {
+		t.Fatalf("active after originals: %+v (want valid until %s)", d, want)
+	}
+	rec := it.do(it.h.PrintStub, http.MethodPost, url+"/print", nil, paths)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), reference) ||
+		!strings.Contains(rec.Body.String(), `"printed_by":"Integration Officer"`) {
+		t.Fatalf("claim stub: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

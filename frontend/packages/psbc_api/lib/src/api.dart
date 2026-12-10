@@ -119,12 +119,16 @@ class PsbcApi {
 
   /// Active (not revoked) representatives of a beneficiary, the maximum allowed,
   /// and the senior's open online request (the walk-in form links to it).
-  Future<ProxyCapacity> proxyCapacity(String beneficiaryId) async => ProxyCapacity(
-    (await client.get('/api/v1/proxies/capacity', {'beneficiary_id': beneficiaryId}) as Map).cast(),
-  );
+  Future<ProxyCapacity> proxyCapacity(String beneficiaryId) async =>
+      ProxyCapacity((await client.get('/api/v1/proxies/capacity', {'beneficiary_id': beneficiaryId}) as Map).cast());
 
   Future<ProxyEntry> updateProxy(String beneficiaryId, String repId, Json changes) async =>
       ProxyEntry((await client.patch('/api/v1/proxies/$beneficiaryId/$repId', changes) as Map).cast());
+
+  /// Records the claim-stub print in the audit log and returns what to print
+  /// (an Active representative only).
+  Future<ProxyClaimStub> printProxyStub(String beneficiaryId, String repId) async =>
+      ProxyClaimStub((await client.post('/api/v1/proxies/$beneficiaryId/$repId/print') as Map).cast());
 
   // --- Online representative requests (from the senior app) ---
   Future<Paged<ProxyRequest>> proxyRequests({
@@ -168,8 +172,7 @@ class PsbcApi {
 
   /// decision: VERIFIED | INCOMPLETE | DENIED (a note is required for the last two).
   Future<ProxyRequest> decideProxyRequest(String id, String decision, {String note = ''}) async => ProxyRequest(
-    ((await client.post('/api/v1/proxy-requests/$id/decision', {'decision': decision, 'note': note}))['request']
-            as Map)
+    ((await client.post('/api/v1/proxy-requests/$id/decision', {'decision': decision, 'note': note}))['request'] as Map)
         .cast(),
   );
 
@@ -282,8 +285,7 @@ class PsbcApi {
   Future<BackupStatus> backupStatus() async =>
       BackupStatus((await client.get('/api/v1/backup/status') as Map).cast<String, dynamic>());
 
-  Future<DownloadedFile> exportBackup() =>
-      client.download('/api/v1/backup/export', null, const Duration(minutes: 15));
+  Future<DownloadedFile> exportBackup() => client.download('/api/v1/backup/export', null, const Duration(minutes: 15));
 
   /// Adds only what is missing; existing records are never changed.
   Future<RestoreResult> restoreBackup(String fileName, Uint8List bytes) async => RestoreResult(
@@ -334,14 +336,12 @@ class LookupApi {
     required Uint8List bytes,
   }) async => ProxyFile(
     (await client.upload(
-              '/api/v1/public/proxy-requests/files',
-              'file',
-              fileName,
-              bytes,
-              fields: {'osca_id': oscaId, 'birth_date': birthDate, 'doc_key': docKey},
-            )
-            as Map)
-        .cast(),
+      '/api/v1/public/proxy-requests/files',
+      'file',
+      fileName,
+      bytes,
+      fields: {'osca_id': oscaId, 'birth_date': birthDate, 'doc_key': docKey},
+    ) as Map).cast(),
   );
 
   /// Removes a file OSCA has not accepted yet.

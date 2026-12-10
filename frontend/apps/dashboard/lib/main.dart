@@ -19,8 +19,11 @@ import 'pages/staff_page.dart';
 import 'providers.dart';
 import 'shell/shell.dart';
 import 'ui.dart';
+import 'web_files.dart';
+import 'widgets/proxy_panel.dart' show printPage;
 
 void main() {
+  printPage = printHtml;
   runApp(
     ProviderScope(
       // Screens show errors with a "Try again" button; don't retry API calls automatically.
@@ -72,9 +75,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/review', pageBuilder: (_, _) => page(const ReviewPage())),
           GoRoute(
             path: '/proxies',
-            pageBuilder: (_, state) => page(
-              ProxyPage(tab: state.uri.queryParameters['tab'], openId: state.uri.queryParameters['id']),
-            ),
+            pageBuilder: (_, state) =>
+                page(ProxyPage(tab: state.uri.queryParameters['tab'], openId: state.uri.queryParameters['id'])),
           ),
           // Older links (the bell, bookmarks) open the requests tab.
           GoRoute(

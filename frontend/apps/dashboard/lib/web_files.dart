@@ -30,8 +30,30 @@ Future<PickedFile?> pickXlsx() {
   return completer.future;
 }
 
+/// Prints a self-contained HTML page through the browser's print dialog,
+/// from a hidden frame (no new tab, so pop-up blockers do not stop it).
+void printHtml(String html) {
+  final frame = web.HTMLIFrameElement()
+    ..style.position = 'fixed'
+    ..style.width = '0'
+    ..style.height = '0'
+    ..style.border = '0'
+    ..style.visibility = 'hidden';
+  frame.onload = ((web.Event _) {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    // The print dialog blocks until closed in most browsers; remove the frame later.
+    Timer(const Duration(minutes: 1), frame.remove);
+  }).toJS;
+  frame.srcdoc = html.toJS;
+  web.document.body?.append(frame);
+}
+
 /// Saves a downloaded file through the browser.
-void saveFile(DownloadedFile file, {String type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}) {
+void saveFile(
+  DownloadedFile file, {
+  String type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}) {
   final blob = web.Blob([file.bytes.toJS].toJS, web.BlobPropertyBag(type: type));
   final url = web.URL.createObjectURL(blob);
   final anchor = web.HTMLAnchorElement()

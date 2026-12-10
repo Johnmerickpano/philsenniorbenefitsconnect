@@ -8,11 +8,14 @@ import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../ui.dart';
+import 'proxy_claim_stub.dart';
 
 /// Document status of a registered representative. The labels differ from the
 /// online request statuses on purpose: "Active" (every document verified),
-/// "Documents being checked", "Awaiting documents".
-Widget verificationPill(BuildContext context, String status) => switch (status) {
+/// "Documents being checked", "Awaiting documents". A representative from a
+/// verified online request ([online]) waits for the paper originals:
+/// "Awaiting hardcopy".
+Widget verificationPill(BuildContext context, String status, {bool online = false}) => switch (status) {
   'VERIFIED' => Pill(
     context.tr('Active'),
     background: PsbcColors.successBg,
@@ -24,7 +27,30 @@ Widget verificationPill(BuildContext context, String status) => switch (status) 
     background: PsbcColors.warningBg,
     foreground: PsbcColors.warning,
   ),
+  _ when online => Pill(
+    context.tr('Awaiting hardcopy'),
+    background: PsbcColors.warningBg,
+    foreground: PsbcColors.warning,
+    icon: Icons.inventory_2_outlined,
+  ),
   _ => Pill(context.tr('Awaiting documents'), background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
+};
+
+/// Quarterly validity badge: Expiring soon (14 days before valid until) or Expired.
+Widget? validityPill(BuildContext context, String? validity) => switch (validity) {
+  'EXPIRED' => Pill(
+    context.tr('Expired'),
+    background: PsbcColors.dangerBg,
+    foreground: PsbcColors.danger,
+    icon: Icons.event_busy_outlined,
+  ),
+  'EXPIRING_SOON' => Pill(
+    context.tr('Expiring soon'),
+    background: PsbcColors.warningBg,
+    foreground: PsbcColors.warning,
+    icon: Icons.schedule_outlined,
+  ),
+  _ => null,
 };
 
 /// Registry list. [compact] = dashboard card (3 rows, no tabs).
@@ -136,10 +162,7 @@ class _ProxyRow extends StatelessWidget {
       child: InkWell(
         hoverColor: Colors.transparent,
         mouseCursor: MouseCursor.defer,
-        onTap: () => showDialog(
-          context: context,
-          builder: (_) => _ProxyDetails(entry: e),
-        ),
+        onTap: () => showProxyDetails(context, e),
         // One rounded, bordered card per representative (design screenshots).
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -264,7 +287,7 @@ class _ProxyRow extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: docs),
-                      verificationPill(context, e.verification),
+                      verificationPill(context, e.verification, online: e.source == 'APP'),
                     ],
                   ),
                 ],
@@ -277,7 +300,18 @@ class _ProxyRow extends StatelessWidget {
   }
 }
 
-/// Restricted, audit-logged details with document checks and revocation.
+/// Prints the claim stub page. Set by main.dart to the browser print
+/// (web_files.dart), so this file has no browser-only imports and can be tested.
+void Function(String html) printPage = (_) {};
+
+/// Opens the restricted details of a registered representative.
+Future<void> showProxyDetails(BuildContext context, ProxyEntry entry) => showDialog(
+  context: context,
+  builder: (_) => _ProxyDetails(entry: entry),
+);
+
+/// Restricted, audit-logged details with document checks, the quarterly
+/// validity, the home-visit validation log, revocation and the claim stub.
 class _ProxyDetails extends ConsumerStatefulWidget {
   const _ProxyDetails({required this.entry});
   final ProxyEntry entry;
@@ -291,26 +325,73 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
   bool? _homeVisit;
   bool? _letterIsSpa;
   final _lifeDate = TextEditingController();
-  bool _lifeDateLoaded = false;
+  final _validUntil = TextEditingController();
+  final _visitedOn = TextEditingController();
+  final _visitNotes = TextEditingController();
+  String? _visitStatus;
+  ProxyEntry? _loaded;
   Map<String, String> _errors = {};
+
+  (String, String) get _ids => (widget.entry.beneficiaryId, widget.entry.repId);
 
   @override
   void dispose() {
     _lifeDate.dispose();
+    _validUntil.dispose();
+    _visitedOn.dispose();
+    _visitNotes.dispose();
     super.dispose();
   }
 
+  /// Fills the form once from the loaded details.
+  void _load(ProxyEntry d) {
+    if (_loaded != null) return;
+    _loaded = d;
+    _docs = {
+      'doc_letter': d.docLetter,
+      'doc_id': d.docId,
+      'doc_med': d.docMed,
+      'doc_osca_id': d.docOscaId,
+      'doc_relationship': d.docRelationship,
+      'doc_life': d.docLife,
+      'doc_photo': d.docPhoto,
+      'doc_body_photo': d.docBodyPhoto,
+      'doc_barangay': d.docBarangay,
+    };
+    _homeVisit = d.homeVisit;
+    _letterIsSpa = d.letterIsSpa;
+    _lifeDate.text = d.proofOfLifeDate ?? '';
+    _validUntil.text = d.validUntil ?? '';
+    _visitStatus = d.visitStatus;
+    _visitedOn.text = d.visitedOn ?? '';
+    _visitNotes.text = d.visitNotes;
+  }
+
+  bool _needsVisit(ProxyEntry d) => d.condition == 'BEDRIDDEN' || (_homeVisit ?? d.homeVisit);
+
   Future<void> _save({bool revoke = false}) async {
+    final d = _loaded;
+    if (d == null) return;
+    final isHead = ref.read(profileProvider)?.isAdmin ?? false;
+    final visitChanged =
+        _visitStatus != d.visitStatus ||
+        _visitedOn.text.trim() != (d.visitedOn ?? '') ||
+        _visitNotes.text.trim() != d.visitNotes;
     try {
-      await ref.read(apiProvider).updateProxy(widget.entry.beneficiaryId, widget.entry.repId, {
+      await ref.read(apiProvider).updateProxy(_ids.$1, _ids.$2, {
         // Only documents that have a value are sent: older registrations may
         // leave the later-added ones unrecorded.
         if (_docs != null)
-          for (final MapEntry(:key, :value) in _docs!.entries)
-            key: ?value,
-        if (_lifeDateLoaded) 'proof_of_life_date': _lifeDate.text.trim(),
+          for (final MapEntry(:key, :value) in _docs!.entries) key: ?value,
+        'proof_of_life_date': _lifeDate.text.trim(),
         if (_homeVisit != null) 'home_visit': _homeVisit,
         if (_letterIsSpa != null) 'letter_is_spa': _letterIsSpa,
+        if (isHead && _validUntil.text.trim() != (d.validUntil ?? '')) 'valid_until': _validUntil.text.trim(),
+        if (_needsVisit(d) && visitChanged) ...{
+          'visit_status': _visitStatus ?? 'PENDING',
+          'visited_on': _visitStatus == 'VISITED' ? _visitedOn.text.trim() : '',
+          'visit_notes': _visitNotes.text.trim(),
+        },
         if (revoke) 'revoke': true,
       });
       if (!mounted) return;
@@ -325,14 +406,35 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
     }
   }
 
+  /// Records the print in the audit log, then opens the browser's print dialog.
+  Future<void> _printStub() async {
+    try {
+      final stub = await ref.read(apiProvider).printProxyStub(_ids.$1, _ids.$2);
+      if (!mounted) return;
+      final d = stub.representative;
+      printPage(
+        claimStubHtml(
+          stub,
+          condition: conditionLabel(context, d.condition),
+          relationship: relationshipLabel(context, d.relationship),
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final isHead = ref.watch(profileProvider)?.isAdmin ?? false;
+    final details = ref.watch(proxyDetailsProvider(_ids));
+    final active = details.value?.stage == 'ACTIVE';
     return FormDialog(
       icon: Icons.lock_outline,
       title: context.tr('Authorized representative'),
       subtitle: widget.entry.beneficiaryName,
-      width: 620,
+      width: 640,
       actions: [
         BusyButton(
           label: context.tr('Revoke'),
@@ -349,40 +451,44 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
             }
           },
         ),
+        if (active)
+          BusyButton(
+            key: const Key('print-claim-stub'),
+            label: context.tr('Print claim stub'),
+            icon: Icons.print_outlined,
+            outlined: true,
+            onPressed: _printStub,
+          ),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('CLOSE'))),
         BusyButton(label: context.tr('Save'), icon: Icons.check, onPressed: () => _save()),
       ],
       child: AsyncValueView<ProxyEntry>(
-        value: ref.watch(proxyDetailsProvider((widget.entry.beneficiaryId, widget.entry.repId))),
+        value: details,
         compact: true,
         loading: const LoadingRows(rows: 6),
         builder: (context, d) {
-          _docs ??= {
-            'doc_letter': d.docLetter,
-            'doc_id': d.docId,
-            'doc_med': d.docMed,
-            'doc_osca_id': d.docOscaId,
-            'doc_relationship': d.docRelationship,
-            'doc_life': d.docLife,
-            'doc_photo': d.docPhoto,
-            'doc_body_photo': d.docBodyPhoto,
-            'doc_barangay': d.docBarangay,
-          };
-          _homeVisit ??= d.homeVisit;
-          _letterIsSpa ??= d.letterIsSpa;
-          if (!_lifeDateLoaded) {
-            _lifeDate.text = d.proofOfLifeDate ?? '';
-            _lifeDateLoaded = true;
-          }
-          Widget fact(String label, String? value) => Padding(
+          _load(d);
+          final online = d.source == 'APP';
+          final awaitingHardcopy = online && (d.stage == 'AWAITING_DOCUMENTS' || d.stage == 'DOCUMENTS_CHECKING');
+          final validity = validityPill(context, d.validity);
+          Widget fact(String label, String? value, {Widget? trailing}) => Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
                 SizedBox(width: 160, child: Text(context.tr(label), style: t.bodySmall)),
-                Expanded(child: Text(value == null || value.isEmpty ? '—' : value, style: t.bodyMedium)),
+                Expanded(
+                  child: Text(
+                    value == null || value.isEmpty ? '—' : value,
+                    style: t.bodyMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                ),
+                ?trailing,
               ],
             ),
           );
+          // The old proof-of-life item is shown only while it still keeps the
+          // representative from becoming Active (its value is kept either way).
+          final legacyLifeOpen = d.docLife == 'MISSING' || d.docLife == 'SUBMITTED';
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -398,12 +504,24 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  verificationPill(context, d.verification),
+                  verificationPill(context, d.verification, online: online),
+                  ?validity,
                   sourceChip(context, d.source),
                   if (!isSecondDegree(d.relationship)) relationshipFlag(context),
                 ],
               ),
+              if (awaitingHardcopy) ...[
+                const SizedBox(height: 12),
+                InfoNotice(
+                  icon: Icons.inventory_2_outlined,
+                  title: context.tr('Verified online, awaiting the paper originals'),
+                  message: context.tr(
+                    'The digital copies were checked in the online request. Mark each document Verified when the original is seen at the OSCA office; the representative becomes Active when all are done.',
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
+              fact('Reference ID', d.referenceNo),
               fact('Representative', d.repName),
               fact('Relationship', relationshipLabel(context, d.relationship)),
               fact('Mobile number', d.repMobile),
@@ -412,7 +530,29 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
               fact('Beneficiary condition', conditionLabel(context, d.condition)),
               fact('Authorization', d.authStatus),
               fact('Valid from', Fmt.isoDate(d.validFrom)),
-              fact('Valid until', d.validUntil == null ? context.tr('No end date') : Fmt.isoDate(d.validUntil)),
+              if (isHead)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FormText(
+                    label: context.tr('Valid until (OSCA Head may change)'),
+                    controller: _validUntil,
+                    hint: 'YYYY-MM-DD',
+                    error: _errors['valid_until'],
+                  ),
+                )
+              else
+                fact('Valid until', d.validUntil == null ? null : Fmt.isoDate(d.validUntil), trailing: validity),
+              Padding(
+                padding: const EdgeInsets.only(left: 160, bottom: 8),
+                child: Text(
+                  context.tr(
+                    d.validUntil == null
+                        ? 'Set automatically to the verified date + 90 days (one quarter) when the representative becomes Active.'
+                        : 'One quarter (90 days) from the verified date, per the quarterly proof of life. Leave it empty to reset.',
+                  ),
+                  style: t.bodySmall!.copyWith(fontSize: 11.5, color: PsbcColors.textSubtle),
+                ),
+              ),
               fact('Requested', Fmt.dateTime(d.requestedAt)),
               fact('Verified', d.verifiedAt == null ? null : Fmt.dateTime(d.verifiedAt)),
               fact('Remarks', d.remarks),
@@ -425,11 +565,16 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
               ),
               const SizedBox(height: 8),
               for (final doc in proxyDocuments) ...[
-                DocPicker(doc: doc, value: _docs![doc.key], onChanged: (v) => setState(() => _docs![doc.key] = v)),
+                DocPicker(
+                  doc: doc,
+                  value: _docs![doc.key],
+                  onlineVerified: d.onlineAccepted.contains(doc.key),
+                  onChanged: (v) => setState(() => _docs![doc.key] = v),
+                ),
                 if (doc.key == 'doc_letter')
                   _SpaSwitch(value: _letterIsSpa ?? false, onChanged: (v) => setState(() => _letterIsSpa = v)),
               ],
-              if (d.docLife != null)
+              if (legacyLifeOpen)
                 DocPicker(
                   doc: legacyLifeDocument,
                   value: _docs!['doc_life'],
@@ -448,9 +593,87 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
                 onChanged: (v) => setState(() => _homeVisit = v),
                 title: Text(context.tr('Home visit needed')),
               ),
+              if (_needsVisit(d)) _homeVisitSection(context, d),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Home-visit validation log (bedridden senior or home visit needed).
+  Widget _homeVisitSection(BuildContext context, ProxyEntry d) {
+    final t = Theme.of(context).textTheme;
+    final visited = _visitStatus == 'VISITED';
+    final me = ref.watch(profileProvider)?.fullName ?? '';
+    // Who validated: kept from the record unless this save records the visit now.
+    final validator = visited && d.visitStatus == 'VISITED' && _visitedOn.text.trim() == (d.visitedOn ?? '')
+        ? (d.visitValidatedByName ?? me)
+        : (visited ? me : null);
+    return Container(
+      key: const Key('home-visit-section'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: PsbcColors.cream,
+        border: Border.all(color: PsbcColors.border),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.home_work_outlined, size: 18, color: PsbcColors.brandEmerald),
+              const SizedBox(width: 8),
+              Text(context.tr('Home visit validation'), style: t.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: 'PENDING', label: Text(context.tr('Pending visit'))),
+              ButtonSegment(value: 'VISITED', label: Text(context.tr('Visited and confirmed'))),
+            ],
+            selected: {_visitStatus ?? 'PENDING'},
+            onSelectionChanged: (s) => setState(() {
+              _visitStatus = s.first;
+              if (_visitStatus == 'VISITED' && _visitedOn.text.trim().isEmpty) {
+                final now = DateTime.now();
+                _visitedOn.text =
+                    '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+              }
+            }),
+          ),
+          if (_errors['visit_status'] != null)
+            Text(_errors['visit_status']!, style: t.bodySmall!.copyWith(color: PsbcColors.danger)),
+          if (visited) ...[
+            const SizedBox(height: 10),
+            FormText(
+              label: context.tr('Date visited'),
+              controller: _visitedOn,
+              hint: 'YYYY-MM-DD',
+              error: _errors['visited_on'],
+              required: true,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                SizedBox(width: 160, child: Text(context.tr('Validated by'), style: t.bodySmall)),
+                Expanded(child: Text(validator == null || validator.isEmpty ? '—' : validator, style: t.bodyMedium)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          FormText(
+            label: context.tr('Validation notes'),
+            controller: _visitNotes,
+            hint: context.tr('What was seen during the visit'),
+            error: _errors['visit_notes'],
+            maxLines: 3,
+          ),
+        ],
       ),
     );
   }
@@ -675,7 +898,9 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                     ? 'This senior has more representatives than allowed (registered before the 1-representative rule)'
                     : 'This senior already has an authorized representative',
               ),
-              message: context.tr('Only 1 representative per senior is allowed. Revoke the current one before registering another.'),
+              message: context.tr(
+                'Only 1 representative per senior is allowed. Revoke the current one before registering another.',
+              ),
               background: PsbcColors.dangerBg,
               foreground: PsbcColors.danger,
             ),
@@ -684,7 +909,9 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
             const SizedBox(height: 10),
             InfoNotice(
               icon: Icons.phone_android_rounded,
-              title: context.tr('This senior has an online request ({ref}) waiting', {'ref': _openRequest!.referenceNo}),
+              title: context.tr('This senior has an online request ({ref}) waiting', {
+                'ref': _openRequest!.referenceNo,
+              }),
               message: context.tr(
                 _openRequest!.status == 'INCOMPLETE'
                     ? 'It was marked incomplete and waits for the senior\'s fix. Review that request instead of registering a walk-in.'
@@ -890,15 +1117,13 @@ const List<ProxyDocument> proxyDocuments = [
   (
     key: 'doc_med',
     label: 'Medical certificate or clinical abstract',
-    hint:
-        'Original, from a licensed doctor (with PRC license number) or the City Health Office, stating that the senior is bedridden and cannot travel.',
+    hint: 'Original, from a licensed doctor (with PRC license number) or the City Health Office, stating that the senior is bedridden and cannot travel.',
     optional: true,
   ),
   (
     key: 'doc_letter',
     label: 'Authorization letter',
-    hint:
-        'Signed by the senior, or with the right thumbmark witnessed and signed by the Punong Barangay or the Barangay Senior Citizen President.',
+    hint: 'Signed by the senior, or with the right thumbmark witnessed and signed by the Punong Barangay or the Barangay Senior Citizen President.',
     optional: false,
   ),
   (
@@ -910,8 +1135,7 @@ const List<ProxyDocument> proxyDocuments = [
   (
     key: 'doc_photo',
     label: 'Proof-of-life picture',
-    hint:
-        'Recent photo of the senior and the representative together, holding the authorization letter and a current calendar or newspaper.',
+    hint: 'Recent photo of the senior and the representative together, holding the authorization letter and a current calendar or newspaper.',
     optional: false,
   ),
   (
@@ -941,11 +1165,13 @@ const List<ProxyDocument> proxyDocuments = [
 ];
 
 /// The proof-of-life check of older registrations (now part of the
-/// proof-of-life picture); shown only where it was recorded.
+/// proof-of-life picture). Hidden unless it is still Missing or Submitted,
+/// which keeps that older representative from becoming Active.
 const ProxyDocument legacyLifeDocument = (
   key: 'doc_life',
   label: 'Proof of life (old checklist)',
-  hint: 'Recorded before the 8-item checklist. Set it to Not required once the proof-of-life picture is checked.',
+  hint:
+      'Still open from before the 8-item checklist. Set it to Not required once the proof-of-life picture is checked.',
   optional: true,
 );
 
@@ -970,15 +1196,25 @@ class _SpaSwitch extends StatelessWidget {
 
 /// Missing / Submitted / Verified (/ Not required) picker for one document.
 /// A null [value] means an older registration never recorded this document.
+/// [onlineVerified]: OSCA accepted its digital copy in the online request, so
+/// only the paper original is still to be checked.
 class DocPicker extends StatelessWidget {
-  const DocPicker({super.key, required this.doc, required this.value, required this.onChanged});
+  const DocPicker({
+    super.key,
+    required this.doc,
+    required this.value,
+    required this.onChanged,
+    this.onlineVerified = false,
+  });
   final ProxyDocument doc;
   final String? value;
   final ValueChanged<String?> onChanged;
+  final bool onlineVerified;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final originalSeen = value == 'VERIFIED' || value == 'NOT_REQUIRED';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -987,6 +1223,24 @@ class DocPicker extends StatelessWidget {
           Text(context.tr(doc.label) + (value == null ? ' · ${context.tr('not recorded')}' : ''), style: t.bodySmall),
           if (doc.hint != null)
             Text(context.tr(doc.hint!), style: t.bodySmall!.copyWith(fontSize: 11.5, color: PsbcColors.textSubtle)),
+          if (onlineVerified)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Pill(
+                  context.tr(
+                    originalSeen
+                        ? 'Digital copy verified online'
+                        : 'Digital copy verified online — awaiting physical original at OSCA office',
+                  ),
+                  background: PsbcColors.successBg,
+                  foreground: PsbcColors.brandEmerald,
+                  border: PsbcColors.brandMint,
+                  icon: Icons.cloud_done_outlined,
+                ),
+              ),
+            ),
           const SizedBox(height: 4),
           SegmentedButton<String>(
             showSelectedIcon: false,

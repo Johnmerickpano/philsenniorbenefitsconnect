@@ -161,6 +161,19 @@ type Details struct {
 	RepMobile       *string `json:"rep_mobile"`
 	LetterIsSPA     bool    `json:"letter_is_spa"`
 	RequestID       *string `json:"request_id"`
+	// ReferenceNo is the reference of the request record (PRX-YYYY-NNNNN), if any.
+	ReferenceNo string `json:"reference_no,omitempty"`
+	// Validity flags ValidUntil: CURRENT | EXPIRING_SOON | EXPIRED, or empty
+	// when there is no end date.
+	Validity string `json:"validity"`
+	// OnlineAccepted are the checklist items whose digital copy OSCA accepted
+	// in the online request (the original is still checked at the office).
+	OnlineAccepted []string `json:"online_accepted"`
+	// Home-visit validation log (bedridden seniors or home visit needed).
+	VisitStatus          string  `json:"visit_status"`
+	VisitedOn            *string `json:"visited_on"`
+	VisitValidatedByName string  `json:"visit_validated_by_name"`
+	VisitNotes           string  `json:"visit_notes"`
 }
 
 // Handler serves the registry.
@@ -708,6 +721,10 @@ func (h *Handler) insertRepresentative(batch *gocql.Batch, b *schema.Beneficiary
 		authStatus = string(schema.RepresentativeVerified)
 		by := actor.UUID()
 		verifiedBy, verifiedAt = &by, &now
+		if validUntil == nil {
+			until := DefaultValidUntil(now)
+			validUntil = &until
+		}
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	remarks := strings.TrimSpace(req.Remarks)
@@ -753,15 +770,20 @@ func (h *Handler) loadDetails(ctx context.Context, bid, rid gocql.UUID) (*Detail
 		body, brgy            *string
 		spa                   *bool
 		requestID             *gocql.UUID
+		visitStatus, visitBy  *string
+		visitNotes            *string
+		visitedOn             *time.Time
 	)
 	err := h.session.Query(`SELECT rep_name, relationship, id_type, id_number_last4, auth_status, valid_from,
  valid_until, requested_at, verified_by, verified_at, remarks, beneficiary_condition, home_visit, doc_letter, doc_id,
  doc_med, doc_osca_id, doc_relationship, doc_life, proof_of_life_date, verification_status, doc_photo, source,
- id_key, rep_mobile, letter_is_spa, request_id, doc_body_photo, doc_barangay
+ id_key, rep_mobile, letter_is_spa, request_id, doc_body_photo, doc_barangay, visit_status, visited_on,
+ visit_validated_by_name, visit_notes
  FROM representatives_by_beneficiary WHERE beneficiary_id = ? AND rep_id = ?`, bid, rid).
 		WithContext(ctx).Scan(&d.RepName, &d.Relationship, &d.IDType, &d.IDLast4, &d.AuthStatus, &validFrom, &validUntil,
 		&d.RequestedAt, &verifiedBy, &d.VerifiedAt, &d.Remarks, &d.BeneficiaryCondition, &homeVisit, &l, &i, &m,
-		&o, &rl, &lf, &lifeDate, &v, &photo, &source, &idKey, &d.RepMobile, &spa, &requestID, &body, &brgy)
+		&o, &rl, &lf, &lifeDate, &v, &photo, &source, &idKey, &d.RepMobile, &spa, &requestID, &body, &brgy,
+		&visitStatus, &visitedOn, &visitBy, &visitNotes)
 	if errors.Is(err, gocql.ErrNotFound) {
 		return nil, nil, ErrNotFound
 	}
@@ -785,9 +807,26 @@ func (h *Handler) loadDetails(ctx context.Context, bid, rid gocql.UUID) (*Detail
 	d.Stage = StageOf(d.VerificationStatus, d.AuthStatus)
 	d.RelationshipDegree = RelationshipDegree(str(d.Relationship))
 	d.identity = Identity{Name: d.RepName, IDType: str(d.IDType), Last4: str(d.IDLast4), IDKey: str(idKey)}
+	d.VisitStatus, d.VisitValidatedByName, d.VisitNotes = str(visitStatus), str(visitBy), str(visitNotes)
+	if visitedOn != nil {
+		formatted := visitedOn.Format("2006-01-02")
+		d.VisitedOn = &formatted
+	}
+	d.Validity = ValidityOf(validUntil, h.now())
+	d.OnlineAccepted = []string{}
 	if requestID != nil {
 		formatted := requestID.String()
 		d.RequestID = &formatted
+		// The reference and the accepted digital copies are extras: the
+		// details still load if the request record cannot be read.
+		if req, err := h.loadRequest(ctx, *requestID); err == nil {
+			d.ReferenceNo = req.ReferenceNo
+		}
+		if d.Source == SourceApp {
+			if files, err := h.requestFiles(ctx, *requestID); err == nil {
+				d.OnlineAccepted = acceptedKeys(files)
+			}
+		}
 	}
 	if lifeDate != nil {
 		formatted := lifeDate.Format("2006-01-02")
@@ -842,6 +881,39 @@ func (h *Handler) Details(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, d)
 }
 
+// PrintStub handles POST /api/v1/proxies/{beneficiary}/{rep}/print: records
+// in the audit log that the claim stub (folder cover) of an Active
+// representative is being printed, and returns the details to print with the
+// time of that record.
+func (h *Handler) PrintStub(w http.ResponseWriter, r *http.Request) {
+	bid, rid, ok := ids(w, r)
+	if !ok {
+		return
+	}
+	actor, _ := auth.AuthenticatedUserFromContext(r.Context())
+	d, _, err := h.loadDetails(r.Context(), bid, rid)
+	if errors.Is(err, ErrNotFound) || errors.Is(err, beneficiary.ErrNotFound) {
+		httpx.Error(w, http.StatusNotFound, "representative not found")
+		return
+	}
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "could not load representative")
+		return
+	}
+	if d.Stage != StageActive {
+		httpx.Error(w, http.StatusConflict, "Only an Active representative has a claim stub.")
+		return
+	}
+	printedAt := h.now().UTC().Truncate(time.Second)
+	h.audit.MustRecord(r.Context(), audit.Event{
+		ActorID: actor.UUID(), ActorRole: string(actor.Role), Action: "PROXY_STUB_PRINT",
+		EntityType: "representative", EntityID: rid.String(), IPAddress: httpx.ClientIP(r),
+		After: map[string]any{"beneficiary_id": bid.String(), "reference_no": d.ReferenceNo},
+	})
+	httpx.JSON(w, http.StatusOK, map[string]any{"representative": d, "printed_at": printedAt,
+		"printed_by": actor.FullName})
+}
+
 type updateRequest struct {
 	DocLetter   string  `json:"doc_letter"`
 	DocID       string  `json:"doc_id"`
@@ -857,6 +929,120 @@ type updateRequest struct {
 	HomeVisit   *bool   `json:"home_visit"`
 	Remarks     *string `json:"remarks"`
 	Revoke      bool    `json:"revoke"`
+	// ValidUntil overrides the quarterly end date (OSCA Head only); empty
+	// resets it to the verified date + 90 days.
+	ValidUntil *string `json:"valid_until"`
+	// Home-visit validation log.
+	VisitStatus *string `json:"visit_status"`
+	VisitedOn   *string `json:"visited_on"`
+	VisitNotes  *string `json:"visit_notes"`
+}
+
+// canSetValidity: only the OSCA Head (and the system administrator) may
+// change the valid-until date by hand.
+func canSetValidity(role schema.UserRole) bool {
+	return role == schema.RoleOSCAAdmin || role == schema.RoleSuperAdmin
+}
+
+// validityChange works out the valid-until date to write, if any: an
+// override, the automatic verified date + 90 days when the representative
+// becomes Active without one, or nothing. Existing end dates are kept.
+func validityChange(d *Details, raw *string, role schema.UserRole, verification string, now time.Time,
+	errs map[string]string) (write bool, until *time.Time) {
+	verifiedAt := now
+	if d.VerifiedAt != nil && d.VerificationStatus == Verified {
+		verifiedAt = *d.VerifiedAt
+	}
+	if raw != nil {
+		if !canSetValidity(role) {
+			errs["valid_until"] = "Only the OSCA Head can change the valid-until date."
+			return false, nil
+		}
+		value := strings.TrimSpace(*raw)
+		if value == "" {
+			if verification != Verified {
+				return true, nil
+			}
+			auto := DefaultValidUntil(verifiedAt)
+			return true, &auto
+		}
+		parsed, err := time.Parse("2006-01-02", value)
+		if err != nil {
+			errs["valid_until"] = "Use YYYY-MM-DD."
+			return false, nil
+		}
+		if d.ValidFrom != nil && value < *d.ValidFrom {
+			errs["valid_until"] = "Valid until cannot be before valid from."
+			return false, nil
+		}
+		return true, &parsed
+	}
+	if verification == Verified && d.VerificationStatus != Verified && d.ValidUntil == nil {
+		auto := DefaultValidUntil(now)
+		return true, &auto
+	}
+	return false, nil
+}
+
+// visitChange is the home-visit validation log after an update.
+type visitChange struct {
+	status, notes string
+	on            *time.Time
+	by            *gocql.UUID
+	byName        *string
+}
+
+// homeVisitChange validates the home-visit fields of an update. It reports
+// write = false when nothing changed. Marking a visit as done needs its date
+// (not in the future); the staff who recorded it is taken from the login.
+func homeVisitChange(d *Details, req updateRequest, actor auth.AuthenticatedUser, now time.Time,
+	errs map[string]string) (bool, visitChange) {
+	if req.VisitStatus == nil && req.VisitedOn == nil && req.VisitNotes == nil {
+		return false, visitChange{}
+	}
+	status, notes, on := d.VisitStatus, d.VisitNotes, str(d.VisitedOn)
+	if req.VisitStatus != nil {
+		status = strings.ToUpper(strings.TrimSpace(*req.VisitStatus))
+	}
+	if req.VisitNotes != nil {
+		notes = strings.TrimSpace(*req.VisitNotes)
+	}
+	if req.VisitedOn != nil {
+		on = strings.TrimSpace(*req.VisitedOn)
+	}
+	if status == "" {
+		status = VisitPending
+	}
+	if status != VisitPending && status != VisitDone {
+		errs["visit_status"] = "Choose Pending visit or Visited and confirmed."
+	}
+	if len([]rune(notes)) > MaxVisitNotes {
+		errs["visit_notes"] = fmt.Sprintf("Keep the notes under %d characters.", MaxVisitNotes)
+	}
+	change := visitChange{status: status, notes: notes}
+	if status == VisitDone {
+		parsed, err := time.Parse("2006-01-02", on)
+		switch {
+		case on == "":
+			errs["visited_on"] = "Enter the date of the visit."
+		case err != nil:
+			errs["visited_on"] = "Use YYYY-MM-DD."
+		case parsed.After(manilaDate(now)):
+			errs["visited_on"] = "The visit date cannot be in the future."
+		default:
+			change.on = &parsed
+		}
+	} else {
+		on = ""
+	}
+	if status == d.VisitStatus && notes == d.VisitNotes && on == str(d.VisitedOn) {
+		return false, change
+	}
+	if status == VisitDone {
+		by, name := actor.UUID(), actor.FullName
+		change.by, change.byName = &by, &name
+	}
+	return true, change
 }
 
 // Update handles PATCH /api/v1/proxies/{beneficiary}/{rep}: document checks or revocation.
@@ -917,13 +1103,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.LifeDate != nil {
 		lifeDate = parseLifeDate(*req.LifeDate, errs)
 	}
+	actor, _ := auth.AuthenticatedUserFromContext(r.Context())
+	now := h.now().UTC()
+	verification := DeriveVerification(reg.docs())
+	writeValidity, validUntil := validityChange(d, req.ValidUntil, actor.Role, verification, now, errs)
+	writeVisit, visit := homeVisitChange(d, req, actor, now, errs)
 	if len(errs) > 0 {
 		httpx.JSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "Please correct the highlighted fields.", "fields": errs})
 		return
 	}
-	actor, _ := auth.AuthenticatedUserFromContext(r.Context())
-	now := time.Now().UTC()
-	verification := DeriveVerification(reg.docs())
 	authStatus := string(schema.RepresentativePending)
 	if verification == Verified {
 		authStatus = string(schema.RepresentativeVerified)
@@ -963,11 +1151,37 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			query += `, remarks = ?`
 			args = append(args, *req.Remarks)
 		}
+		if writeValidity {
+			query += `, valid_until = ?`
+			args = append(args, validUntil)
+		}
+		if writeVisit {
+			query += `, visit_status = ?, visited_on = ?, visit_validated_by = ?, visit_validated_by_name = ?, visit_notes = ?`
+			args = append(args, visit.status, visit.on, visit.by, visit.byName, nullable(visit.notes))
+		}
 		batch.Query(query+` WHERE beneficiary_id = ? AND rep_id = ?`, append(args, bid, rid)...)
 	}
 	if err := h.session.ExecuteBatch(batch); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "could not update the representative")
 		return
+	}
+	after := map[string]any{"doc_letter": reg.DocLetter, "doc_id": reg.DocID, "doc_med": reg.DocMed,
+		"doc_osca_id": reg.DocOSCAID, "doc_relationship": reg.DocRel, "doc_life": reg.DocLife,
+		"doc_photo": reg.DocPhoto, "doc_body_photo": reg.DocBodyPhoto, "doc_barangay": reg.DocBarangay,
+		"letter_is_spa":      reg.LetterIsSPA,
+		"proof_of_life_date": req.LifeDate, "status": verification, "auth_status": authStatus}
+	if writeValidity && !req.Revoke {
+		after["valid_until"] = nil
+		if validUntil != nil {
+			after["valid_until"] = validUntil.Format("2006-01-02")
+		}
+	}
+	if writeVisit && !req.Revoke {
+		after["visit_status"], after["visit_notes"] = visit.status, visit.notes
+		after["visited_on"] = nil
+		if visit.on != nil {
+			after["visited_on"] = visit.on.Format("2006-01-02")
+		}
 	}
 	h.audit.MustRecord(r.Context(), audit.Event{
 		ActorID: actor.UUID(), ActorRole: string(actor.Role), Action: action, EntityType: "representative",
@@ -976,12 +1190,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			"doc_osca_id": d.DocOSCAID, "doc_relationship": d.DocRelationship, "doc_life": d.DocLife,
 			"doc_photo": d.DocPhoto, "doc_body_photo": d.DocBodyPhoto, "doc_barangay": d.DocBarangay,
 			"letter_is_spa":      d.LetterIsSPA,
-			"proof_of_life_date": d.ProofOfLifeDate, "status": d.VerificationStatus},
-		After: map[string]any{"doc_letter": reg.DocLetter, "doc_id": reg.DocID, "doc_med": reg.DocMed,
-			"doc_osca_id": reg.DocOSCAID, "doc_relationship": reg.DocRel, "doc_life": reg.DocLife,
-			"doc_photo": reg.DocPhoto, "doc_body_photo": reg.DocBodyPhoto, "doc_barangay": reg.DocBarangay,
-			"letter_is_spa":      reg.LetterIsSPA,
-			"proof_of_life_date": req.LifeDate, "status": verification, "auth_status": authStatus},
+			"proof_of_life_date": d.ProofOfLifeDate, "status": d.VerificationStatus, "valid_until": d.ValidUntil,
+			"visit_status": d.VisitStatus, "visited_on": d.VisitedOn, "visit_notes": d.VisitNotes},
+		After: after,
 	})
 	updated, _, err := h.loadDetails(r.Context(), bid, rid)
 	if err != nil {

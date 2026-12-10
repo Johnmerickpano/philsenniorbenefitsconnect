@@ -212,6 +212,42 @@ class ProxyEntry {
   bool get overLimit => _b(json['over_limit']);
   String? get repMobile => _s(json['rep_mobile']);
   String? get requestId => _s(json['request_id']);
+
+  /// Reference of the request record (PRX-YYYY-NNNNN); details only.
+  String? get referenceNo => _s(json['reference_no']);
+
+  /// CURRENT | EXPIRING_SOON | EXPIRED, or null without an end date.
+  String? get validity {
+    final v = _s(json['validity']);
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  /// Checklist keys whose digital copy OSCA accepted in the online request.
+  List<String> get onlineAccepted =>
+      json['online_accepted'] is List ? (json['online_accepted'] as List).map((e) => '$e').toList() : const [];
+
+  /// Home-visit validation log: PENDING | VISITED, or null when never recorded.
+  String? get visitStatus {
+    final v = _s(json['visit_status']);
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  String? get visitedOn => _s(json['visited_on']);
+  String? get visitValidatedByName {
+    final v = _s(json['visit_validated_by_name']);
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  String get visitNotes => json['visit_notes'] as String? ?? '';
+}
+
+/// What the claim stub prints, with the time the print was audit-logged.
+class ProxyClaimStub {
+  ProxyClaimStub(this.json);
+  final Json json;
+  ProxyEntry get representative => ProxyEntry((json['representative'] as Map? ?? const {}).cast());
+  DateTime? get printedAt => _dt(json['printed_at']);
+  String get printedBy => json['printed_by'] as String? ?? '';
 }
 
 /// Active representatives of a senior, the limit, and any open online request.

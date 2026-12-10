@@ -227,6 +227,7 @@ func main() {
 	mux.Handle("GET /api/v1/proxies/capacity", staffOnly(proxyHandler.Capacity))
 	mux.Handle("GET /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Details))
 	mux.Handle("PATCH /api/v1/proxies/{beneficiary}/{rep}", recordsOfficer(proxyHandler.Update))
+	mux.Handle("POST /api/v1/proxies/{beneficiary}/{rep}/print", recordsOfficer(proxyHandler.PrintStub))
 
 	// Online representative requests from the senior app (staff review).
 	mux.Handle("GET /api/v1/proxy-requests", staffOnly(proxyHandler.ListRequests))
