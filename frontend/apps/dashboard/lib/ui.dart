@@ -424,14 +424,97 @@ String relationshipLabel(BuildContext context, String? value) => context.tr(swit
   'DAUGHTER' => 'Daughter',
   'GRANDCHILD' => 'Grandchild',
   'SIBLING' => 'Sibling',
+  'PARENT' => 'Parent',
+  'PARENT_IN_LAW' => 'Parent-in-law',
+  'CHILD_IN_LAW' => 'Son- or daughter-in-law',
   'NIECE' => 'Niece',
   'NEPHEW' => 'Nephew',
-  'IN_LAW' => 'In-law',
+  'IN_LAW' => 'In-law (unspecified)',
   'OTHER_RELATIVE' => 'Other relative',
   'CAREGIVER' => 'Caregiver',
   'NEIGHBOR' => 'Neighbor',
   _ => 'Other',
 });
+
+/// Relationships accepted on new registrations (same list as the server).
+/// The first group is within the 2nd degree; the rest are allowed but flagged.
+const relationshipChoices = [
+  'SPOUSE',
+  'SON',
+  'DAUGHTER',
+  'GRANDCHILD',
+  'SIBLING',
+  'PARENT',
+  'PARENT_IN_LAW',
+  'CHILD_IN_LAW',
+  'NIECE',
+  'NEPHEW',
+  'OTHER_RELATIVE',
+  'CAREGIVER',
+  'NEIGHBOR',
+  'OTHER',
+];
+
+const _secondDegree = {
+  'SPOUSE',
+  'SON',
+  'DAUGHTER',
+  'GRANDCHILD',
+  'SIBLING',
+  'PARENT',
+  'PARENT_IN_LAW',
+  'CHILD_IN_LAW',
+};
+
+/// Whether a relationship is within the 2nd degree (others need staff judgement
+/// and a barangay caretaker certificate).
+bool isSecondDegree(String? relationship) => _secondDegree.contains(relationship);
+
+/// Amber "staff decide" pill for relationships outside the 2nd degree.
+Widget relationshipFlag(BuildContext context) => Tooltip(
+  message: context.tr('Not within the 2nd degree: staff decide. A barangay caretaker certificate is required.'),
+  child: Pill(
+    context.tr('Staff decide'),
+    background: PsbcColors.warningBg,
+    foreground: PsbcColors.warning,
+    icon: Icons.warning_amber_rounded,
+  ),
+);
+
+/// App / Walk-in source chip.
+Widget sourceChip(BuildContext context, String source) => source == 'APP'
+    ? Pill(
+        context.tr('App'),
+        background: PsbcColors.info,
+        foreground: PsbcColors.infoInk,
+        icon: Icons.phone_android_rounded,
+      )
+    : Pill(
+        context.tr('Walk-in'),
+        background: PsbcColors.neutralBg,
+        foreground: PsbcColors.neutralInk,
+        icon: Icons.storefront_outlined,
+      );
+
+/// Online request status pill (For review / Incomplete / Verified / Denied).
+Widget requestStatusPill(BuildContext context, String status) => switch (status) {
+  'FOR_REVIEW' => Pill(
+    context.tr('Request: For review'),
+    background: PsbcColors.warningBg,
+    foreground: PsbcColors.warning,
+  ),
+  'INCOMPLETE' => Pill(
+    context.tr('Request: Incomplete'),
+    background: PsbcColors.dangerBg,
+    foreground: PsbcColors.danger,
+  ),
+  'VERIFIED' => Pill(
+    context.tr('Request: Verified'),
+    background: PsbcColors.successBg,
+    foreground: PsbcColors.success,
+  ),
+  _ => Pill(context.tr('Request: Denied'), background: PsbcColors.neutralBg, foreground: PsbcColors.neutralInk),
+};
 
 String conditionLabel(BuildContext context, String? value) => context.tr(switch (value) {
   'BEDRIDDEN' => 'Bedridden',

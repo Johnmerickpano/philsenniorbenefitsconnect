@@ -141,6 +141,50 @@ final proxyDetailsProvider = FutureProvider.autoDispose.family<ProxyEntry, (Stri
   (ref, ids) => ref.watch(apiProvider).proxyDetails(ids.$1, ids.$2),
 );
 
+/// Online representative requests: status tab plus filters.
+typedef ProxyRequestsQuery = ({
+  String status,
+  String? barangay,
+  String? condition,
+  String? source,
+  bool? homeVisit,
+  String? from,
+  String? to,
+  String q,
+  int page,
+});
+
+final proxyRequestsProvider = FutureProvider.family<Paged<ProxyRequest>, ProxyRequestsQuery>(
+  (ref, q) => ref
+      .watch(apiProvider)
+      .proxyRequests(
+        status: q.status,
+        barangay: q.barangay,
+        condition: q.condition,
+        source: q.source,
+        homeVisit: q.homeVisit,
+        from: q.from,
+        to: q.to,
+        q: q.q.isEmpty ? null : q.q,
+        page: q.page,
+        pageSize: 20,
+      ),
+);
+
+/// Requests per status (sidebar badge, overview card).
+/// Refreshes with the bell, so new requests from the app show up without a reload.
+final proxyRequestCountsProvider = FutureProvider<Map<String, int>>((ref) async {
+  if (ref.watch(profileProvider) == null) return const {};
+  final timer = Timer(notificationPollInterval, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(apiProvider).proxyRequestCounts();
+});
+
+/// Restricted, audit-logged on the server: auto-disposed so every opening is a fresh (logged) view.
+final proxyRequestDetailProvider = FutureProvider.autoDispose.family<ProxyRequestDetail, String>(
+  (ref, id) => ref.watch(apiProvider).proxyRequest(id),
+);
+
 final schedulesProvider = FutureProvider.family<List<Schedule>, String>(
   (ref, quarter) => ref.watch(apiProvider).schedules(quarter),
 );
@@ -217,6 +261,8 @@ void _refreshData(void Function(ProviderOrFamily) invalidate) {
     flagsProvider,
     openFlagsProvider,
     proxiesProvider,
+    proxyRequestsProvider,
+    proxyRequestCountsProvider,
     schedulesProvider,
     batchJobsProvider,
     staffProvider,

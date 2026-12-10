@@ -194,6 +194,176 @@ class ProxyEntry {
 
   /// Date of the latest proof of life (YYYY-MM-DD).
   String? get proofOfLifeDate => _s(json['proof_of_life_date']);
+
+  /// Photo of the senior and representative together (added last; null on older rows).
+  String? get docPhoto => _s(json['doc_photo']);
+  bool get letterIsSpa => _b(json['letter_is_spa']);
+
+  /// AWAITING_DOCUMENTS | DOCUMENTS_CHECKING | ACTIVE | REVOKED
+  String get stage => json['stage'] as String? ?? '';
+
+  /// APP (online request) or WALK_IN.
+  String get source => json['source'] as String? ?? 'WALK_IN';
+
+  /// SECOND_DEGREE or FLAGGED (staff decide; caretaker certificate needed).
+  String get relationshipDegree => json['relationship_degree'] as String? ?? '';
+  bool get overLimit => _b(json['over_limit']);
+  String? get repMobile => _s(json['rep_mobile']);
+  String? get requestId => _s(json['request_id']);
+}
+
+/// Active representatives of a senior, the limit, and any open online request.
+class ProxyCapacity {
+  ProxyCapacity(this.json);
+  final Json json;
+  int get active => _i(json['active']);
+  int get max => json['max'] == null ? 1 : _i(json['max']);
+  bool get overLimit => _b(json['over_limit']);
+  OpenProxyRequest? get openRequest =>
+      json['open_request'] is Map ? OpenProxyRequest((json['open_request'] as Map).cast<String, dynamic>()) : null;
+}
+
+class OpenProxyRequest {
+  OpenProxyRequest(this.json);
+  final Json json;
+  String get id => json['request_id'] as String? ?? '';
+  String get referenceNo => json['reference_no'] as String? ?? '';
+  String get status => json['status'] as String? ?? '';
+}
+
+/// An authorized-representative request (online from the app, or a walk-in record).
+class ProxyRequest {
+  ProxyRequest(this.json);
+  final Json json;
+  String get id => json['request_id'] as String? ?? '';
+  String get referenceNo => json['reference_no'] as String? ?? '';
+
+  /// APP | WALK_IN
+  String get source => json['source'] as String? ?? 'APP';
+
+  /// FOR_REVIEW | INCOMPLETE | VERIFIED | DENIED
+  String get status => json['status'] as String? ?? '';
+  String get beneficiaryId => json['beneficiary_id'] as String? ?? '';
+  String get oscaId => json['osca_id'] as String? ?? '';
+  String get beneficiaryName => json['beneficiary_name'] as String? ?? '—';
+  String get barangayName => json['barangay_name'] as String? ?? '';
+  String get condition => json['condition'] as String? ?? '';
+  String get conditionDetails => json['condition_details'] as String? ?? '';
+  bool get homeVisit => _b(json['home_visit']);
+  String get repName => json['rep_name'] as String? ?? '—';
+  String get relationship => json['relationship'] as String? ?? '';
+  String get relationshipDegree => json['relationship_degree'] as String? ?? '';
+  String get repMobile => json['rep_mobile'] as String? ?? '';
+  String get idType => json['id_type'] as String? ?? '';
+  String get idMasked => json['id_masked'] as String? ?? '••••';
+  String get staffNote => json['staff_note'] as String? ?? '';
+  String get decidedByName => json['decided_by_name'] as String? ?? '';
+  DateTime? get decidedAt => _dt(json['decided_at']);
+  String get repId => json['rep_id'] as String? ?? '';
+  bool get resubmitted => _b(json['resubmitted']);
+  DateTime? get submittedAt => _dt(json['submitted_at']);
+  DateTime? get updatedAt => _dt(json['updated_at']);
+}
+
+/// One automatic check in the request review panel.
+class ProxyCheck {
+  ProxyCheck(this.json);
+  final Json json;
+  String get code => json['code'] as String? ?? '';
+
+  /// OK | WARN | BLOCK
+  String get level => json['level'] as String? ?? '';
+  String get message => json['message'] as String? ?? '';
+}
+
+/// One step of a request's timeline.
+class ProxyEvent {
+  ProxyEvent(this.json);
+  final Json json;
+
+  /// SUBMITTED | RESUBMITTED | MARKED_INCOMPLETE | VERIFIED | DENIED | WALK_IN_REGISTERED
+  String get type => json['event_type'] as String? ?? '';
+  String get status => json['status'] as String? ?? '';
+  String get note => json['note'] as String? ?? '';
+  String get actorName => json['actor_name'] as String? ?? '';
+  DateTime? get at => _dt(json['at']);
+}
+
+class ProxyRequestDetail {
+  ProxyRequestDetail(Json json)
+    : request = ProxyRequest((json['request'] as Map).cast<String, dynamic>()),
+      senior = RecordSummary((json['senior'] as Map).cast<String, dynamic>()),
+      recordStatus = json['record_status'] as String? ?? '',
+      checks = _list(json['checks']).map(ProxyCheck.new).toList(),
+      canDecide = _b(json['can_decide']),
+      canVerify = _b(json['can_verify']),
+      timeline = _list(json['timeline']).map(ProxyEvent.new).toList(),
+      representativeStage = (json['representative'] as Map?)?['stage'] as String?;
+  final ProxyRequest request;
+  final RecordSummary senior;
+  final String recordStatus;
+  final List<ProxyCheck> checks;
+  final bool canDecide;
+  final bool canVerify;
+  final List<ProxyEvent> timeline;
+
+  /// The registered representative's stage once the request was verified.
+  final String? representativeStage;
+}
+
+/// The senior app's representative card (from the lookup or the status call).
+///
+/// [requestStatus] is set while an online request is open or after a denial;
+/// [stage] once a representative is registered; neither when there is none.
+class SeniorProxy {
+  SeniorProxy(this.json);
+  final Json json;
+  String get source => json['source'] as String? ?? '';
+  String get referenceNo => json['reference_no'] as String? ?? '';
+  String get requestStatus => json['request_status'] as String? ?? '';
+  String get stage => json['stage'] as String? ?? '';
+  String get repName => json['rep_name'] as String? ?? '';
+  String get relationship => json['relationship'] as String? ?? '';
+  bool get homeVisit => _b(json['home_visit']);
+  String get staffNote => json['staff_note'] as String? ?? '';
+  DateTime? get updatedAt => _dt(json['updated_at']);
+  bool get canSubmit => _b(json['can_submit']);
+  String get submitBlock => json['submit_block'] as String? ?? '';
+  DateTime? get canSubmitAfter => _dt(json['can_submit_after']);
+
+  bool get isEmpty => requestStatus.isEmpty && stage.isEmpty;
+}
+
+/// The senior's latest request as the app shows it (ID number never included).
+class SeniorProxyRequest {
+  SeniorProxyRequest(this.json);
+  final Json json;
+  String get referenceNo => json['reference_no'] as String? ?? '';
+  String get source => json['source'] as String? ?? '';
+  String get status => json['status'] as String? ?? '';
+  String get condition => json['condition'] as String? ?? '';
+  String get conditionDetails => json['condition_details'] as String? ?? '';
+  bool get homeVisit => _b(json['home_visit']);
+  String get repName => json['rep_name'] as String? ?? '';
+  String get relationship => json['relationship'] as String? ?? '';
+
+  /// Full only while the request waits for a fix, otherwise masked.
+  String get repMobile => json['rep_mobile'] as String? ?? '';
+  String get idType => json['id_type'] as String? ?? '';
+  String get idLast4 => json['id_number_last4'] as String? ?? '';
+  String get staffNote => json['staff_note'] as String? ?? '';
+  DateTime? get submittedAt => _dt(json['submitted_at']);
+  DateTime? get updatedAt => _dt(json['updated_at']);
+  DateTime? get decidedAt => _dt(json['decided_at']);
+  List<ProxyEvent> get timeline => _list(json['timeline']).map(ProxyEvent.new).toList();
+}
+
+class ProxyStatus {
+  ProxyStatus(Json json)
+    : proxy = json['proxy'] is Map ? SeniorProxy((json['proxy'] as Map).cast<String, dynamic>()) : null,
+      request = json['request'] is Map ? SeniorProxyRequest((json['request'] as Map).cast<String, dynamic>()) : null;
+  final SeniorProxy? proxy;
+  final SeniorProxyRequest? request;
 }
 
 class Schedule {
@@ -267,6 +437,9 @@ class LookupResult {
   String get eligibilityReason => json['eligibility_reason'] as String? ?? '';
   LookupPayout? get payout =>
       json['payout'] is Map ? LookupPayout((json['payout'] as Map).cast<String, dynamic>()) : null;
+
+  /// The authorized-representative card (null from an older server).
+  SeniorProxy? get proxy => json['proxy'] is Map ? SeniorProxy((json['proxy'] as Map).cast<String, dynamic>()) : null;
 }
 
 class LookupPayout {

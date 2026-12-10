@@ -29,6 +29,8 @@ class DashboardPage extends ConsumerWidget {
         const _PageHeader(),
         const SizedBox(height: 20),
         const _SummaryStrip(),
+        const SizedBox(height: 20),
+        const _ProxyRequestsCard(),
         const SizedBox(height: 24),
         LayoutBuilder(
           builder: (context, c) {
@@ -56,7 +58,7 @@ class DashboardPage extends ConsumerWidget {
                   OutlinedButton.icon(
                     onPressed: () => showRegisterProxy(context),
                     icon: const Icon(Icons.person_add_alt_outlined, size: 18),
-                    label: Text(context.tr('Register proxy')),
+                    label: Text(context.tr('Register walk-in')),
                   ),
                 ],
               ),
@@ -374,3 +376,66 @@ Widget scheduleStatusBadge(String status) => switch (status) {
   'CANCELLED' => const Pill('Cancelled', background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
   _ => const Pill('Draft'),
 };
+
+/// Online representative requests from the senior app: how many wait for a
+/// decision or for the senior's fix, with a shortcut to the review page.
+class _ProxyRequestsCard extends ConsumerWidget {
+  const _ProxyRequestsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final counts = ref.watch(proxyRequestCountsProvider).value ?? const <String, int>{};
+    final forReview = counts['FOR_REVIEW'] ?? 0;
+    final incomplete = counts['INCOMPLETE'] ?? 0;
+    return PsbcCard(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: forReview > 0 ? PsbcColors.warningBg : PsbcSoft.canvas,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.how_to_reg_outlined,
+                  color: forReview > 0 ? PsbcColors.warning : PsbcColors.textMuted,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.tr('Online representative requests'), style: t.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    context.tr('{review} for review · {fix} waiting for the senior\'s fix', {
+                      'review': Fmt.count(forReview),
+                      'fix': Fmt.count(incomplete),
+                    }),
+                    style: t.bodySmall,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          FilledButton.icon(
+            onPressed: () => context.go('/proxy-requests'),
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+            label: Text(context.tr(forReview > 0 ? 'Review requests' : 'Open Proxy Requests')),
+          ),
+        ],
+      ),
+    );
+  }
+}

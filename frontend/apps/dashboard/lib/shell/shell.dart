@@ -19,6 +19,7 @@ class _NavItem {
     this.adminOnly = false,
     this.badge = false,
     this.securityBadge = false,
+    this.proxyBadge = false,
   });
   final String path;
   final String label;
@@ -30,12 +31,16 @@ class _NavItem {
 
   /// Shows the number of security reports not reviewed yet (red).
   final bool securityBadge;
+
+  /// Shows the number of online representative requests waiting for review.
+  final bool proxyBadge;
 }
 
 const _overview = [
   _NavItem('/', 'Dashboard', Icons.space_dashboard_outlined),
   _NavItem('/records', 'Beneficiary Records', Icons.groups_2_outlined),
   _NavItem('/review', 'Review Queue', Icons.fact_check_outlined, badge: true),
+  _NavItem('/proxy-requests', 'Proxy Requests', Icons.how_to_reg_outlined, proxyBadge: true),
   _NavItem('/proxies', 'Proxy & Bedridden', Icons.personal_injury_outlined),
   _NavItem('/batch', 'Excel Batch & Reports', Icons.table_view_outlined),
   _NavItem('/payouts', 'Payout Schedules', Icons.calendar_month_outlined),
@@ -230,6 +235,7 @@ class _NavTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final openFlags = item.badge ? ref.watch(openFlagsProvider).value ?? 0 : 0;
     final openReports = item.securityBadge ? ref.watch(securityReportsProvider).value?.$2 ?? 0 : 0;
+    final openRequests = item.proxyBadge ? (ref.watch(proxyRequestCountsProvider).value?['FOR_REVIEW'] ?? 0) : 0;
     // Active: filled forest-green pill with white icon and text.
     Widget badge(int count, Color bg, Color fg) => Container(
       constraints: const BoxConstraints(minWidth: 22),
@@ -286,6 +292,8 @@ class _NavTile extends ConsumerWidget {
                       badge(openFlags, active ? const Color(0xFFFBF1D8) : const Color(0xFFFBF1D8), const Color(0xFF8A5A0B)),
                     if (openReports > 0)
                       badge(openReports, const Color(0xFFF7E4E6), const Color(0xFF9F1D2B)),
+                    if (openRequests > 0)
+                      badge(openRequests, const Color(0xFFFBF1D8), const Color(0xFF8A5A0B)),
                   ],
                 ),
               ),

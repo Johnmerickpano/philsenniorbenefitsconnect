@@ -2,16 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
 import '../providers.dart';
 import '../ui.dart';
 
+/// Document status of a registered representative. The labels differ from the
+/// online request statuses on purpose: "Active" (every document verified),
+/// "Documents being checked", "Awaiting documents".
 Widget verificationPill(BuildContext context, String status) => switch (status) {
-  'VERIFIED' => Pill(context.tr('Verified'), background: PsbcColors.successBg, foreground: PsbcColors.success),
-  'PENDING' => Pill(context.tr('Pending'), background: PsbcColors.warningBg, foreground: PsbcColors.warning),
-  _ => Pill(context.tr('Incomplete'), background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
+  'VERIFIED' => Pill(
+    context.tr('Active'),
+    background: PsbcColors.successBg,
+    foreground: PsbcColors.success,
+    icon: Icons.verified_outlined,
+  ),
+  'PENDING' => Pill(
+    context.tr('Documents being checked'),
+    background: PsbcColors.warningBg,
+    foreground: PsbcColors.warning,
+  ),
+  _ => Pill(context.tr('Awaiting documents'), background: PsbcColors.dangerBg, foreground: PsbcColors.danger),
 };
 
 /// Registry list. [compact] = dashboard card (3 rows, no tabs).
@@ -44,9 +57,9 @@ class _ProxyListState extends ConsumerState<ProxyList> {
             children: [
               for (final (s, label) in [
                 ('', 'All'),
-                ('VERIFIED', 'Verified'),
-                ('PENDING', 'Pending'),
-                ('INCOMPLETE', 'Incomplete'),
+                ('VERIFIED', 'Active'),
+                ('PENDING', 'Documents being checked'),
+                ('INCOMPLETE', 'Awaiting documents'),
               ])
                 ChoiceChip(
                   label: Text(
@@ -184,6 +197,27 @@ class _ProxyRow extends StatelessWidget {
                   if (e.docOscaId != null) DocChip(label: 'OSCA ID', status: e.docOscaId!),
                   if (e.docRelationship != null) DocChip(label: 'REL', status: e.docRelationship!),
                   if (e.docLife != null) DocChip(label: 'LIFE', status: e.docLife!),
+                  if (e.docPhoto != null) DocChip(label: 'PHOTO', status: e.docPhoto!),
+                ],
+              );
+              final tags = Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  sourceChip(context, e.source),
+                  if (!isSecondDegree(e.relationship)) relationshipFlag(context),
+                  if (e.overLimit)
+                    Tooltip(
+                      message: context.tr(
+                        'Registered before the 1-representative rule. Revoke the extra representatives before adding a new one.',
+                      ),
+                      child: Pill(
+                        context.tr('Over the limit'),
+                        background: PsbcColors.dangerBg,
+                        foreground: PsbcColors.danger,
+                        icon: Icons.error_outline_rounded,
+                      ),
+                    ),
                 ],
               );
               // Design (ui.pdf): BENEFICIARY | PROXY with small labels, then the
@@ -220,6 +254,8 @@ class _ProxyRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   people,
+                  const SizedBox(height: 10),
+                  tags,
                   const SizedBox(height: 14),
                   const Divider(height: 1),
                   const SizedBox(height: 12),
@@ -251,6 +287,7 @@ class _ProxyDetails extends ConsumerStatefulWidget {
 class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
   Map<String, String?>? _docs;
   bool? _homeVisit;
+  bool? _letterIsSpa;
   final _lifeDate = TextEditingController();
   bool _lifeDateLoaded = false;
   Map<String, String> _errors = {};
@@ -271,6 +308,7 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
             key: ?value,
         if (_lifeDateLoaded) 'proof_of_life_date': _lifeDate.text.trim(),
         if (_homeVisit != null) 'home_visit': _homeVisit,
+        if (_letterIsSpa != null) 'letter_is_spa': _letterIsSpa,
         if (revoke) 'revoke': true,
       });
       if (!mounted) return;
@@ -324,8 +362,10 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
             'doc_osca_id': d.docOscaId,
             'doc_relationship': d.docRelationship,
             'doc_life': d.docLife,
+            'doc_photo': d.docPhoto,
           };
           _homeVisit ??= d.homeVisit;
+          _letterIsSpa ??= d.letterIsSpa;
           if (!_lifeDateLoaded) {
             _lifeDate.text = d.proofOfLifeDate ?? '';
             _lifeDateLoaded = true;
@@ -350,8 +390,19 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
                 foreground: PsbcColors.danger,
               ),
               const SizedBox(height: 16),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  verificationPill(context, d.verification),
+                  sourceChip(context, d.source),
+                  if (!isSecondDegree(d.relationship)) relationshipFlag(context),
+                ],
+              ),
+              const SizedBox(height: 12),
               fact('Representative', d.repName),
               fact('Relationship', relationshipLabel(context, d.relationship)),
+              fact('Mobile number', d.repMobile),
               fact('ID type', d.idType),
               fact('ID number', d.idMasked),
               fact('Beneficiary condition', conditionLabel(context, d.condition)),
@@ -364,8 +415,16 @@ class _ProxyDetailsState extends ConsumerState<_ProxyDetails> {
               const Divider(height: 28),
               Text(context.tr('Supporting documents'), style: t.titleSmall),
               const SizedBox(height: 8),
-              for (final doc in proxyDocuments)
+              Text(
+                context.tr('When every document is Verified or Not required, the representative becomes Active.'),
+                style: t.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final doc in proxyDocuments) ...[
                 DocPicker(doc: doc, value: _docs![doc.key], onChanged: (v) => setState(() => _docs![doc.key] = v)),
+                if (doc.key == 'doc_letter')
+                  _SpaSwitch(value: _letterIsSpa ?? false, onChanged: (v) => setState(() => _letterIsSpa = v)),
+              ],
               FormText(
                 label: context.tr('Latest proof of life date'),
                 controller: _lifeDate,
@@ -404,7 +463,9 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   String? _idType;
   final _idNumber = TextEditingController();
   final _lifeDate = TextEditingController();
-  ({int active, int max})? _capacity;
+  final _mobile = TextEditingController();
+  bool _letterIsSpa = false;
+  ProxyCapacity? _capacity;
   final _validUntil = TextEditingController();
   final _remarks = TextEditingController();
   Json? _beneficiary;
@@ -417,6 +478,11 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   final Map<String, String?> _docs = {for (final d in proxyDocuments) d.key: 'MISSING'};
 
   bool get _full => _capacity != null && _capacity!.active >= _capacity!.max;
+
+  /// The senior's online request that is still open (review it instead).
+  OpenProxyRequest? get _openRequest => _capacity?.openRequest;
+
+  bool get _blocked => _full || _openRequest != null;
 
   void _setCondition(String? value) => setState(() {
     _condition = value;
@@ -486,6 +552,8 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
         'beneficiary_condition': _condition ?? '',
         'home_visit': _homeVisit,
         ..._docs,
+        'letter_is_spa': _letterIsSpa,
+        'rep_mobile': _mobile.text.trim(),
         'proof_of_life_date': _lifeDate.text.trim(),
         'valid_until': _validUntil.text.trim(),
         'remarks': _remarks.text,
@@ -494,12 +562,14 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
       Navigator.pop(context);
       ref.refreshData();
       final queued = (result['status_change'] as Map?)?['status_queued'] == true;
+      final reference = result['reference_no'] as String? ?? '';
       toast(
         context,
         context.tr(
           queued
-              ? 'Representative registered. The Bedridden/Proxy status change is waiting in the review queue.'
-              : 'Representative registered.',
+              ? 'Walk-in representative registered ({ref}). The Bedridden/Proxy status change is waiting in the review queue.'
+              : 'Walk-in representative registered ({ref}).',
+          {'ref': reference},
         ),
       );
     } on ApiException catch (e) {
@@ -507,6 +577,9 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
         _errors = e.fields;
         _error = e.message;
       });
+      // The senior may have sent an online request meanwhile: show the link.
+      final id = _beneficiary?['beneficiary_id'];
+      if (e.status == 409 && id != null) unawaited(_pick(_beneficiary!));
     }
   }
 
@@ -515,12 +588,14 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
     final t = Theme.of(context).textTheme;
     return FormDialog(
       icon: Icons.person_add_alt_outlined,
-      title: context.tr('Register proxy'),
-      subtitle: context.tr('Authorized representative for a senior citizen who cannot claim in person.'),
+      title: context.tr('Register walk-in proxy'),
+      subtitle: context.tr(
+        'For a representative who came to the OSCA office in person. Walk-ins skip the online review and go straight to the document check. One representative per senior; a representative may cover at most 2 seniors.',
+      ),
       width: 640,
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('CANCEL'))),
-        BusyButton(label: context.tr('Register proxy'), icon: Icons.check, onPressed: _full ? null : _save),
+        BusyButton(label: context.tr('Register walk-in'), icon: Icons.check, onPressed: _blocked ? null : _save),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -559,7 +634,7 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                   ),
                   if (_capacity != null) ...[
                     Pill(
-                      context.tr('{n} of {max} proxies registered', {
+                      context.tr('{n} of {max} representative registered', {
                         'n': '${_capacity!.active}',
                         'max': '${_capacity!.max}',
                       }),
@@ -583,10 +658,40 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
             const SizedBox(height: 10),
             InfoNotice(
               icon: Icons.block_rounded,
-              title: context.tr('This beneficiary already has the maximum number of representatives'),
-              message: context.tr('Revoke one of the current representatives before registering another.'),
+              title: context.tr(
+                _capacity!.overLimit
+                    ? 'This senior has more representatives than allowed (registered before the 1-representative rule)'
+                    : 'This senior already has an authorized representative',
+              ),
+              message: context.tr('Only 1 representative per senior is allowed. Revoke the current one before registering another.'),
               background: PsbcColors.dangerBg,
               foreground: PsbcColors.danger,
+            ),
+          ],
+          if (_openRequest != null) ...[
+            const SizedBox(height: 10),
+            InfoNotice(
+              icon: Icons.phone_android_rounded,
+              title: context.tr('This senior has an online request ({ref}) waiting', {'ref': _openRequest!.referenceNo}),
+              message: context.tr(
+                _openRequest!.status == 'INCOMPLETE'
+                    ? 'It was marked incomplete and waits for the senior\'s fix. Review that request instead of registering a walk-in.'
+                    : 'Review that request instead of registering a walk-in.',
+              ),
+              background: PsbcColors.warningBg,
+              foreground: PsbcColors.warning,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  final id = _openRequest!.id;
+                  Navigator.pop(context);
+                  context.go('/proxy-requests?id=$id');
+                },
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(context.tr('Open the request')),
+              ),
             ),
           ],
           const SizedBox(height: 14),
@@ -641,27 +746,31 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
                   value: _relationship,
                   required: true,
                   error: _errors['relationship'],
-                  items: [
-                    for (final r in [
-                      'SPOUSE',
-                      'SON',
-                      'DAUGHTER',
-                      'GRANDCHILD',
-                      'SIBLING',
-                      'NIECE',
-                      'NEPHEW',
-                      'IN_LAW',
-                      'OTHER_RELATIVE',
-                      'CAREGIVER',
-                      'NEIGHBOR',
-                      'OTHER',
-                    ])
-                      (r, relationshipLabel(context, r)),
-                  ],
+                  items: [for (final r in relationshipChoices) (r, relationshipLabel(context, r))],
                   onChanged: (v) => setState(() => _relationship = v),
                 ),
               ),
             ],
+          ),
+          if (_relationship != null && !isSecondDegree(_relationship)) ...[
+            const SizedBox(height: 10),
+            InfoNotice(
+              icon: Icons.warning_amber_rounded,
+              title: context.tr('Not a relative within the 2nd degree'),
+              message: context.tr(
+                'Allowed, but staff must decide. Ask for a barangay caretaker certificate as proof of relationship.',
+              ),
+              background: PsbcColors.warningBg,
+              foreground: PsbcColors.warning,
+            ),
+          ],
+          const SizedBox(height: 14),
+          FormText(
+            label: context.tr('Representative mobile number (optional)'),
+            controller: _mobile,
+            hint: '09XX XXX XXXX',
+            keyboard: TextInputType.phone,
+            error: _errors['rep_mobile'],
           ),
           const SizedBox(height: 14),
           Row(
@@ -693,8 +802,11 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
           const SizedBox(height: 14),
           Text(context.tr('Supporting documents received'), style: t.titleSmall),
           const SizedBox(height: 8),
-          for (final doc in proxyDocuments)
+          for (final doc in proxyDocuments) ...[
             DocPicker(doc: doc, value: _docs[doc.key], onChanged: (v) => setState(() => _docs[doc.key] = v)),
+            if (doc.key == 'doc_letter')
+              _SpaSwitch(value: _letterIsSpa, onChanged: (v) => setState(() => _letterIsSpa = v)),
+          ],
           FormText(
             label: context.tr('Latest proof of life date (optional)'),
             controller: _lifeDate,
@@ -737,6 +849,7 @@ class _RegisterProxyState extends ConsumerState<_RegisterProxy> {
   void dispose() {
     _debounce?.cancel();
     _lifeDate.dispose();
+    _mobile.dispose();
     _search.removeListener(_onSearch);
     super.dispose();
   }
@@ -761,7 +874,12 @@ typedef ProxyDocument = ({String key, String label, String? hint, bool optional}
 
 /// The supporting-documents checklist, in the order staff check them.
 const List<ProxyDocument> proxyDocuments = [
-  (key: 'doc_letter', label: 'Authorization letter / barangay certificate', hint: null, optional: false),
+  (
+    key: 'doc_letter',
+    label: 'Authorization letter signed or thumbmarked by the senior',
+    hint: 'A Special Power of Attorney (SPA) may be used instead for large amounts.',
+    optional: false,
+  ),
   (key: 'doc_id', label: 'Valid government ID of representative', hint: null, optional: false),
   (
     key: 'doc_osca_id',
@@ -775,7 +893,13 @@ const List<ProxyDocument> proxyDocuments = [
     hint: 'Birth or marriage certificate, or a barangay caretaker certificate',
     optional: true,
   ),
-  (key: 'doc_med', label: 'Medical certificate', hint: null, optional: true),
+  (key: 'doc_med', label: 'Medical certificate', hint: 'Needed when the senior is bedridden or ill.', optional: true),
+  (
+    key: 'doc_photo',
+    label: 'Recent photo of the senior and representative together',
+    hint: 'Holding the authorization letter or a current calendar.',
+    optional: false,
+  ),
   (
     key: 'doc_life',
     label: 'Proof of life',
@@ -783,6 +907,25 @@ const List<ProxyDocument> proxyDocuments = [
     optional: false,
   ),
 ];
+
+/// "SPA instead" switch shown under the authorization letter.
+class _SpaSwitch extends StatelessWidget {
+  const _SpaSwitch({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: SwitchListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      value: value,
+      onChanged: onChanged,
+      title: Text(context.tr('SPA instead of an authorization letter')),
+    ),
+  );
+}
 
 /// Missing / Submitted / Verified (/ Not required) picker for one document.
 /// A null [value] means an older registration never recorded this document.

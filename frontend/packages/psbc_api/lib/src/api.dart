@@ -117,14 +117,61 @@ class PsbcApi {
 
   Future<Json> registerProxy(Json form) async => (await client.post('/api/v1/proxies', form) as Map).cast();
 
-  /// Active (not revoked) representatives of a beneficiary and the maximum allowed.
-  Future<({int active, int max})> proxyCapacity(String beneficiaryId) async {
-    final json = await client.get('/api/v1/proxies/capacity', {'beneficiary_id': beneficiaryId}) as Map;
-    return (active: (json['active'] as num?)?.toInt() ?? 0, max: (json['max'] as num?)?.toInt() ?? 3);
-  }
+  /// Active (not revoked) representatives of a beneficiary, the maximum allowed,
+  /// and the senior's open online request (the walk-in form links to it).
+  Future<ProxyCapacity> proxyCapacity(String beneficiaryId) async => ProxyCapacity(
+    (await client.get('/api/v1/proxies/capacity', {'beneficiary_id': beneficiaryId}) as Map).cast(),
+  );
 
   Future<ProxyEntry> updateProxy(String beneficiaryId, String repId, Json changes) async =>
       ProxyEntry((await client.patch('/api/v1/proxies/$beneficiaryId/$repId', changes) as Map).cast());
+
+  // --- Online representative requests (from the senior app) ---
+  Future<Paged<ProxyRequest>> proxyRequests({
+    String status = 'FOR_REVIEW',
+    String? barangay,
+    String? condition,
+    String? source,
+    bool? homeVisit,
+    String? from,
+    String? to,
+    String? q,
+    int page = 1,
+    int pageSize = 25,
+  }) async {
+    final json = await client.get('/api/v1/proxy-requests', {
+      'status': status,
+      'barangay': barangay,
+      'condition': condition,
+      'source': source,
+      'home_visit': homeVisit?.toString(),
+      'from': from,
+      'to': to,
+      'q': q,
+      'page': page,
+      'page_size': pageSize,
+    });
+    return Paged(
+      listOf(json['data']).map(ProxyRequest.new).toList(),
+      page: intOf(json['page']),
+      totalPages: intOf(json['total_pages']),
+      total: intOf(json['total']),
+      counts: countsOf(json['counts']),
+    );
+  }
+
+  Future<Map<String, int>> proxyRequestCounts() async => countsOf(await client.get('/api/v1/proxy-requests/counts'));
+
+  /// Restricted: shows the mobile number; audit-logged on the server.
+  Future<ProxyRequestDetail> proxyRequest(String id) async =>
+      ProxyRequestDetail((await client.get('/api/v1/proxy-requests/$id') as Map).cast());
+
+  /// decision: VERIFIED | INCOMPLETE | DENIED (a note is required for the last two).
+  Future<ProxyRequest> decideProxyRequest(String id, String decision, {String note = ''}) async => ProxyRequest(
+    ((await client.post('/api/v1/proxy-requests/$id/decision', {'decision': decision, 'note': note}))['request']
+            as Map)
+        .cast(),
+  );
 
   // --- Payout schedules ---
   Future<List<Schedule>> schedules(String quarter) async =>
@@ -237,7 +284,9 @@ class PsbcApi {
   Future<Json> saveSettings(Json value) async => (await client.put('/api/v1/settings', value) as Map).cast();
 }
 
-/// The senior citizen app's only endpoint: public, read-only lookup.
+/// The senior citizen app's endpoints: the public lookup and the authorized
+/// representative request. Every call proves who is asking with the OSCA ID
+/// and birth date, sent in the body.
 class LookupApi {
   LookupApi(this.client);
   final ApiClient client;
@@ -245,4 +294,22 @@ class LookupApi {
   Future<LookupResult> lookup({required String oscaId, required String birthDate}) async => LookupResult(
     (await client.post('/api/v1/public/lookup', {'osca_id': oscaId, 'birth_date': birthDate}) as Map).cast(),
   );
+
+  /// The representative card and the latest request with its timeline.
+  Future<ProxyStatus> proxyStatus({required String oscaId, required String birthDate}) async => ProxyStatus(
+    (await client.post('/api/v1/public/proxy-requests/status', {'osca_id': oscaId, 'birth_date': birthDate}) as Map)
+        .cast(),
+  );
+
+  /// Sends a new request ([resubmit] false) or fixes one marked Incomplete.
+  /// Returns {reference_no, status, submitted_at, updated_at}.
+  Future<Json> submitProxyRequest({
+    required String oscaId,
+    required String birthDate,
+    required Json form,
+    bool resubmit = false,
+  }) async => (await client.post(
+    resubmit ? '/api/v1/public/proxy-requests/resubmit' : '/api/v1/public/proxy-requests',
+    {'osca_id': oscaId, 'birth_date': birthDate, ...form},
+  ) as Map).cast();
 }

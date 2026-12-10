@@ -241,6 +241,7 @@ class _Tile extends StatelessWidget {
   static (IconData, Color, Color) _look(String kind) => switch (kind) {
     'SECURITY' => (Icons.shield_outlined, const Color(0xFFB3261E), const Color(0xFFFBE9E7)),
     'PAYOUT' => (Icons.payments_outlined, const Color(0xFF157347), const Color(0xFFE5EEE9)),
+    'PROXY_REQUEST' => (Icons.how_to_reg_outlined, const Color(0xFF8A5A0B), const Color(0xFFFBF1D8)),
     _ => (Icons.fact_check_outlined, const Color(0xFF8A5A0B), const Color(0xFFFBF1D8)),
   };
 
