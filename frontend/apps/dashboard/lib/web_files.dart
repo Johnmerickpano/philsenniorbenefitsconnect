@@ -43,7 +43,7 @@ void printHtml(String html) {
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
     // The print dialog blocks until closed in most browsers; remove the frame later.
-    Timer(const Duration(minutes: 1), frame.remove);
+    Timer(const Duration(minutes: 1), () => frame.remove());
   }).toJS;
   frame.srcdoc = html.toJS;
   web.document.body?.append(frame);
