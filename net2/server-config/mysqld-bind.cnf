@@ -1,0 +1,6 @@
+# NET2 guide, section 16 step 2
+# In /etc/mysql/mysql.conf.d/mysqld.cnf make sure this line exists under [mysqld]:
+[mysqld]
+bind-address = 127.0.0.1
+# This means MySQL only accepts connections from the server itself (the Node API),
+# never from other computers. Then: sudo systemctl restart mysql

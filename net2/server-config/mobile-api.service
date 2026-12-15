@@ -1,0 +1,23 @@
+# NET2 guide, section 15
+# Makes the API start by itself when Ubuntu boots, and restart if it crashes.
+# Copy to the server:
+#   sudo cp mobile-api.service /etc/systemd/system/mobile-api.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mobile-api
+#
+# Change "admin" below if your Ubuntu username is different.
+[Unit]
+Description=PhilSenior Mobile Application API
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/home/admin/mobile-api
+ExecStart=/usr/bin/node /home/admin/mobile-api/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
