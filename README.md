@@ -224,3 +224,6 @@ signs in again. Run `backup.ps1` daily, for example with Windows Task Scheduler:
 - **Senior citizen app:** ENG, Bisaya (CEB) and Filipino (FIL), switchable on every screen. Any text without a translation falls back to English.
 
 The Bisaya and Filipino text in `frontend/packages/psbc_ui/lib/src/translations.dart` was drafted during development and **should be reviewed by a native speaker at OSCA**.
+
+## NET2 deployment
+See [net2/README.md](net2/README.md) for hosting the app's API on Ubuntu Server with ScyllaDB, Node.js, Nginx, Cloudflare Tunnel and Samba.
