@@ -9,12 +9,17 @@ class ApiService {
   /// ===== CHANGE THE SERVER ADDRESS HERE =====
   /// A Cloudflare Quick Tunnel gets a NEW address every time it restarts.
   /// When that happens, either paste the new address below, or leave this
-  /// line alone and run the app with:
-  ///   flutter run --dart-define=NET2_API_URL=https://NEW-ADDRESS.trycloudflare.com
+  /// line alone and build the app with:
+  ///   flutter build apk --release --dart-define=API_BASE_URL=https://NEW-ADDRESS.trycloudflare.com
+  /// API_BASE_URL also sets the "Check my record" lookup (lib/providers.dart),
+  /// so one address works for both. NET2_API_URL, if given, wins for sign in only.
   /// No "/" at the end.
   static const String baseUrl = String.fromEnvironment(
     'NET2_API_URL',
-    defaultValue: 'https://stage-periodic-broadcasting-shots.trycloudflare.com',
+    defaultValue: String.fromEnvironment(
+      'API_BASE_URL',
+      defaultValue: 'https://stage-periodic-broadcasting-shots.trycloudflare.com',
+    ),
   );
 
   /// Give up after 15 seconds instead of loading forever when the server is off.

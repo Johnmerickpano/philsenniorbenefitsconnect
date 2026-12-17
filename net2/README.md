@@ -367,6 +367,47 @@ Test on a real phone using **mobile data** to prove it works from outside your n
 
 `flutter/lib/services/` in this folder is the same code as a plain copy-paste example for the guide.
 
+### Part K. "Check my record" in the senior app (OSCA backend)
+
+The app's home screen looks up a senior by **OSCA ID + birth date**. That lookup does not use the
+Node API: it uses the OSCA backend (Go, in `backend/`). This part runs it on the same VM, using your
+`scylla` container with its own keyspace `psbc`, and adds 5 **demo** seniors so you can test.
+
+```bash
+cd ~/philsenniorbenefitsconnect
+git checkout main
+git pull
+sudo bash net2/osca/setup-osca-backend.sh
+sudo cp net2/server-config/nginx-mobile-api.conf /etc/nginx/sites-available/mobile-api
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Check it (should print `Juan Dela Cruz`):
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/api/v1/public/lookup -H 'Content-Type: application/json' -d '{"osca_id":"DEMO-0001","birth_date":"1950-03-15"}'
+```
+
+Demo seniors to type in the app:
+
+| OSCA ID | Birth date |
+|---|---|
+| DEMO-0001 | March 15, 1950 |
+| DEMO-0002 | July 22, 1948 |
+| DEMO-0003 | November 2, 1955 |
+| DEMO-0004 | January 30, 1945 |
+| DEMO-0005 | September 9, 1952 |
+
+Then rebuild the APK on your PC with your tunnel address (one address is enough for the lookup and sign in):
+
+```powershell
+cd frontend\apps\mobile
+flutter build apk --release --dart-define=API_BASE_URL=https://YOUR-TUNNEL.trycloudflare.com
+```
+
+The backend restarts by itself after a reboot (`--restart always`). Its secrets are in `/etc/psbc/backend.env`.
+If it fails: `sudo docker logs psbc-backend`.
+
 ## Common problems
 
 | Problem | Fix |
