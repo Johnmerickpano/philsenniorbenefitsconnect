@@ -1,6 +1,6 @@
 // NET2 guide, section 10: the REST API.
 // The routes are built in createApp() so the tests can pass in a fake
-// database. server.js passes in the real MySQL pool.
+// database. server.js passes in the real ScyllaDB user store (users.js).
 const express = require('express');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
@@ -9,7 +9,7 @@ const jwt = require('jsonwebtoken');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function createApp({ pool, jwtSecret, authLimit = 10 }) {
+function createApp({ users, jwtSecret, authLimit = 10 }) {
     if (!jwtSecret || jwtSecret === 'YOUR_GENERATED_SECRET') {
         throw new Error('JWT_SECRET is missing. Run: openssl rand -hex 32');
     }
@@ -52,16 +52,14 @@ function createApp({ pool, jwtSecret, authLimit = 10 }) {
 
             const hashedPassword = await bcrypt.hash(password, 12);
 
-            await pool.execute(
-                'INSERT INTO users (fullname, email, password) VALUES (?, ?, ?)',
-                [fullname, email, hashedPassword]
-            );
+            const created = await users.create({ fullname, email, passwordHash: hashedPassword });
+
+            if (!created) {
+                return res.status(409).json({ message: 'Email already registered' });
+            }
 
             res.status(201).json({ message: 'Registration successful' });
         } catch (error) {
-            if (error.code === 'ER_DUP_ENTRY') {
-                return res.status(409).json({ message: 'Email already registered' });
-            }
             console.error(error);
             res.status(500).json({ message: 'Server error' });
         }
@@ -77,17 +75,13 @@ function createApp({ pool, jwtSecret, authLimit = 10 }) {
                 return res.status(400).json({ message: 'Email and password are required' });
             }
 
-            const [users] = await pool.execute(
-                'SELECT id, fullname, email, password FROM users WHERE email = ?',
-                [email]
-            );
+            const user = await users.findByEmail(email);
 
-            if (!users.length) {
+            if (!user) {
                 return res.status(401).json({ message: 'Invalid credentials' });
             }
 
-            const user = users[0];
-            const valid = await bcrypt.compare(password, user.password);
+            const valid = await bcrypt.compare(password, user.passwordHash);
 
             if (!valid) {
                 return res.status(401).json({ message: 'Invalid credentials' });
@@ -129,16 +123,13 @@ function createApp({ pool, jwtSecret, authLimit = 10 }) {
     // Retrieve authenticated profile (never returns the password hash)
     app.get('/api/profile', authenticate, async (req, res) => {
         try {
-            const [users] = await pool.execute(
-                'SELECT id, fullname, email, created_at FROM users WHERE id = ?',
-                [req.user.id]
-            );
+            const user = await users.findById(req.user.id);
 
-            if (!users.length) {
+            if (!user) {
                 return res.status(404).json({ message: 'User not found' });
             }
 
-            res.json(users[0]);
+            res.json(user);
         } catch (error) {
             console.error(error);
             res.status(500).json({ message: 'Server error' });

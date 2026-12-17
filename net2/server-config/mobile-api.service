@@ -5,16 +5,19 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now mobile-api
 #
-# Change "admin" below if your Ubuntu username is different.
+# Change "johnmerickpano" below if your Ubuntu username is different.
 [Unit]
 Description=PhilSenior Mobile Application API
-After=network.target mysql.service
+# Start after Docker, which runs ScyllaDB. If ScyllaDB is still starting,
+# the API stops and systemd tries again 5 seconds later (Restart=always).
+After=network.target docker.service
+Wants=docker.service
 
 [Service]
 Type=simple
-User=admin
-WorkingDirectory=/home/admin/mobile-api
-ExecStart=/usr/bin/node /home/admin/mobile-api/server.js
+User=johnmerickpano
+WorkingDirectory=/home/johnmerickpano/mobile-api
+ExecStart=/usr/bin/node /home/johnmerickpano/mobile-api/server.js
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production

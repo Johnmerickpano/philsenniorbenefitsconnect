@@ -1,17 +1,26 @@
-// NET2 guide, section 9 step 2: the MySQL connection pool.
-// A "pool" keeps up to 10 open connections to MySQL and reuses them,
-// so every request does not have to log in to MySQL again.
+// NET2 guide, section 9 step 2, ScyllaDB version.
+// cassandra-driver speaks CQL, the language ScyllaDB understands.
+// One Client keeps a few open connections to ScyllaDB and reuses them,
+// so every request does not have to connect again.
 require('dotenv').config({ quiet: true });
 
-const mysql = require('mysql2/promise');
+const cassandra = require('cassandra-driver');
 
-const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    waitForConnections: true,
-    connectionLimit: 10
-});
+function createClient() {
+    const options = {
+        contactPoints: [process.env.DB_HOST || '127.0.0.1'],
+        protocolOptions: { port: Number(process.env.DB_PORT) || 9042 },
+        localDataCenter: process.env.DB_DATACENTER || 'datacenter1',
+        keyspace: process.env.DB_KEYSPACE || 'mobile_app_db'
+    };
 
-module.exports = pool;
+    // Only needed if you turned on ScyllaDB passwords (optional, see README).
+    if (process.env.DB_USER) {
+        options.authProvider = new cassandra.auth.PlainTextAuthProvider(
+            process.env.DB_USER, process.env.DB_PASSWORD || '');
+    }
+
+    return new cassandra.Client(options);
+}
+
+module.exports = { createClient };

@@ -23,4 +23,4 @@ Flutter + Go + ScyllaDB + Docker. Status: M0 (infrastructure only). Synthetic da
     docker compose down -v       (DELETES local DB data)
 
 ## NET2 deployment
-See [net2/README.md](net2/README.md) for hosting the app's API on Ubuntu Server with MySQL, Node.js, Nginx, Cloudflare Tunnel and Samba.
+See [net2/README.md](net2/README.md) for hosting the app's API on Ubuntu Server with ScyllaDB, Node.js, Nginx, Cloudflare Tunnel and Samba.

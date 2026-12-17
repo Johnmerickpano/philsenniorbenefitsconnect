@@ -13,8 +13,11 @@ ufw allow OpenSSH
 # Never open 139/445 to the whole internet.
 ufw allow from 192.168.1.0/24 to any app Samba || echo "Samba not installed yet, skipping its rule"
 
-# No need to open 3000, 3306 or 8080:
+# No need to open 3000, 9042 or 8080:
 # Cloudflare Tunnel connects OUT to Cloudflare, so nothing comes IN on those ports.
+
+# Careful: Docker skips UFW for ports it publishes. That is why setup-scylla.sh
+# publishes ScyllaDB as 127.0.0.1:9042 (inside the VM only), not 9042.
 
 ufw --force enable
 ufw status verbose

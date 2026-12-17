@@ -10,14 +10,15 @@ check() {  # check "name" command...
     else echo "FAIL  $name"; fail=$((fail+1)); fi
 }
 
-check "MySQL is running"            systemctl is-active --quiet mysql
+check "ScyllaDB container running"  sh -c "sudo docker ps --format '{{.Names}}' | grep -qx scylla"
+check "ScyllaDB answers CQL"        sudo docker exec scylla cqlsh -e "DESCRIBE KEYSPACE mobile_app_db"
 check "Node API service is running" systemctl is-active --quiet mobile-api
 check "Nginx is running"            systemctl is-active --quiet nginx
 check "Cloudflare tunnel running"   systemctl is-active --quiet cloudflared
 check "API answers on :3000"        curl -fsS http://127.0.0.1:3000/
 check "Nginx proxy answers on :8080" curl -fsS http://127.0.0.1:8080/
 check "Firewall is active"          sh -c "sudo ufw status | grep -q 'Status: active'"
-check "MySQL only on localhost"     sh -c "ss -ltn | grep ':3306' | grep -q '127.0.0.1'"
+check "ScyllaDB only on localhost"  sh -c "ss -ltn | grep ':9042 ' | grep -q '127.0.0.1'"
 
 if [ -n "$PUBLIC_URL" ]; then
     check "Public URL answers"      curl -fsS "$PUBLIC_URL/"

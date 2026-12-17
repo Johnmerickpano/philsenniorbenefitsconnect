@@ -3,12 +3,26 @@
 // Outside traffic must come in through Cloudflare Tunnel -> Nginx -> here.
 require('dotenv').config({ quiet: true });
 
-const pool = require('./db');
+const { createClient } = require('./db');
+const { createUserStore } = require('./users');
 const { createApp } = require('./app');
 
-const port = Number(process.env.PORT) || 3000;
-const app = createApp({ pool, jwtSecret: process.env.JWT_SECRET });
+async function main() {
+    const client = createClient();
+    // If ScyllaDB is not up yet this throws and the program stops.
+    // systemd (mobile-api.service) then tries again 5 seconds later.
+    await client.connect();
+    console.log('Connected to ScyllaDB');
 
-app.listen(port, '127.0.0.1', () => {
-    console.log(`API running on port ${port}`);
+    const port = Number(process.env.PORT) || 3000;
+    const app = createApp({ users: createUserStore(client), jwtSecret: process.env.JWT_SECRET });
+
+    app.listen(port, '127.0.0.1', () => {
+        console.log(`API running on port ${port}`);
+    });
+}
+
+main().catch(error => {
+    console.error('Could not start the API:', error.message);
+    process.exit(1);
 });

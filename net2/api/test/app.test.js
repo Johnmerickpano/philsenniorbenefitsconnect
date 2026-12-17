@@ -1,41 +1,34 @@
 // Run with:  npm test
-// These tests use a fake in-memory "database", so MySQL is not needed.
+// These tests use a fake in-memory user store, so ScyllaDB is not needed.
+// test/scylla.test.js checks the real ScyllaDB code.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../app');
 
-function fakePool() {
+function fakeUsers() {
     const users = [];
     return {
         users,
-        async execute(sql, params) {
-            if (sql.startsWith('INSERT INTO users')) {
-                const [fullname, email, password] = params;
-                if (users.some(u => u.email === email)) {
-                    const err = new Error('dup');
-                    err.code = 'ER_DUP_ENTRY';
-                    throw err;
-                }
-                users.push({ id: users.length + 1, fullname, email, password, created_at: new Date() });
-                return [{ insertId: users.length }];
-            }
-            if (sql.includes('WHERE email = ?')) {
-                return [users.filter(u => u.email === params[0])];
-            }
-            if (sql.includes('WHERE id = ?')) {
-                return [users.filter(u => u.id === params[0])
-                    .map(({ id, fullname, email, created_at }) => ({ id, fullname, email, created_at }))];
-            }
-            throw new Error('unexpected SQL: ' + sql);
+        async create({ fullname, email, passwordHash }) {
+            if (users.some(u => u.email === email)) return false;
+            users.push({ id: String(users.length + 1), fullname, email, passwordHash, created_at: new Date() });
+            return true;
+        },
+        async findByEmail(email) {
+            return users.find(u => u.email === email) || null;
+        },
+        async findById(id) {
+            const u = users.find(u => u.id === id);
+            return u ? { id: u.id, fullname: u.fullname, email: u.email, created_at: u.created_at } : null;
         }
     };
 }
 
-let server, base, pool;
+let server, base, store;
 
 before(async () => {
-    pool = fakePool();
-    const app = createApp({ pool, jwtSecret: 'test-secret-123', authLimit: 100 });
+    store = fakeUsers();
+    const app = createApp({ users: store, jwtSecret: 'test-secret-123', authLimit: 100 });
     server = app.listen(0, '127.0.0.1');
     await new Promise(r => server.once('listening', r));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -59,7 +52,7 @@ test('register, login, then read profile', async () => {
     let res = await post('/api/register', { fullname: 'Juan Dela Cruz', email: 'Juan@Example.com', password: 'Password123!' });
     assert.equal(res.status, 201);
 
-    assert.notEqual(pool.users[0].password, 'Password123!', 'password must be hashed');
+    assert.notEqual(store.users[0].passwordHash, 'Password123!', 'password must be hashed');
 
     res = await post('/api/register', { fullname: 'Juan Again', email: 'juan@example.com', password: 'Password123!' });
     assert.equal(res.status, 409);
@@ -101,7 +94,7 @@ test('broken JSON gives 400', async () => {
 });
 
 test('login is rate limited', async () => {
-    const app = createApp({ pool: fakePool(), jwtSecret: 'x', authLimit: 3 });
+    const app = createApp({ users: fakeUsers(), jwtSecret: 'x', authLimit: 3 });
     const s = app.listen(0, '127.0.0.1');
     await new Promise(r => s.once('listening', r));
     const url = `http://127.0.0.1:${s.address().port}/api/login`;
@@ -115,6 +108,6 @@ test('login is rate limited', async () => {
 });
 
 test('refuses to start without a real JWT secret', () => {
-    assert.throws(() => createApp({ pool: fakePool(), jwtSecret: 'YOUR_GENERATED_SECRET' }));
-    assert.throws(() => createApp({ pool: fakePool() }));
+    assert.throws(() => createApp({ users: fakeUsers(), jwtSecret: 'YOUR_GENERATED_SECRET' }));
+    assert.throws(() => createApp({ users: fakeUsers() }));
 });
