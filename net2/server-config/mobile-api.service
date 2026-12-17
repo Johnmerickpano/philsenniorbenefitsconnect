@@ -1,0 +1,26 @@
+# NET2 guide, section 15
+# Makes the API start by itself when Ubuntu boots, and restart if it crashes.
+# Copy to the server:
+#   sudo cp mobile-api.service /etc/systemd/system/mobile-api.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mobile-api
+#
+# Change "johnmerickpano" below if your Ubuntu username is different.
+[Unit]
+Description=PhilSenior Mobile Application API
+# Start after Docker, which runs ScyllaDB. If ScyllaDB is still starting,
+# the API stops and systemd tries again 5 seconds later (Restart=always).
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=johnmerickpano
+WorkingDirectory=/home/johnmerickpano/mobile-api
+ExecStart=/usr/bin/node /home/johnmerickpano/mobile-api/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
