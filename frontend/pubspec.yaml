@@ -1,0 +1,11 @@
+name: psbc_frontend
+publish_to: none
+environment:
+  sdk: ^3.13.4
+workspace:
+  - packages/psbc_ui
+  - packages/psbc_api
+  - apps/dashboard
+  - apps/mobile
+dev_dependencies:
+  flutter_lints: ^6.0.0

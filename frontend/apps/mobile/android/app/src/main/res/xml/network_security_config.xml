@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Local testing only: plain HTTP is allowed just for the development PC on
+     the Wi-Fi network (10.0.2.126) and the Android emulator's host alias
+     (10.0.2.2). Every other address still requires HTTPS. Remove these
+     entries once the API is hosted behind HTTPS. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.126</domain>
+        <domain includeSubdomains="false">192.168.8.52</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

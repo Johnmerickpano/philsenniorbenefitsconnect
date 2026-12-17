@@ -1,0 +1,87 @@
+# PhilSenior Benefits Connect - cloud server (one VM, e.g. Oracle Cloud Always Free).
+# Run on the server from this folder:   docker compose up -d --build
+# Settings come from ./.env (made by setup-server.sh from server.env.example).
+#
+# Only Caddy is reachable from the internet (ports 80/443, automatic HTTPS).
+# ScyllaDB and the API stay on the private Docker network.
+
+services:
+  scylla:
+    image: scylladb/scylla:${SCYLLA_VERSION:-6.2}
+    container_name: psbc-scylla
+    restart: unless-stopped
+    # Single node on a normal VM disk: developer mode skips the XFS/IO tuning checks.
+    command: >
+      --smp ${SCYLLA_SMP:-2}
+      --memory ${SCYLLA_MEMORY:-4G}
+      --overprovisioned 1
+      --developer-mode 1
+    volumes:
+      - scylla_data:/var/lib/scylla
+    networks: [psbc-net]
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+
+  # One-shot: creates the keyspace, then applies backend/migrations/*.cql in order.
+  migrate:
+    image: scylladb/scylla:${SCYLLA_VERSION:-6.2}
+    container_name: psbc-migrate
+    depends_on:
+      scylla:
+        condition: service_healthy
+    restart: "no"
+    networks: [psbc-net]
+    volumes:
+      - ./migrate.sh:/migrate.sh:ro
+      - ../../backend/migrations:/migrations:ro
+    environment:
+      SCYLLA_KEYSPACE: ${SCYLLA_KEYSPACE:-psbc}
+      SCYLLA_REPLICATION_FACTOR: ${SCYLLA_REPLICATION_FACTOR:-1}
+    entrypoint: ["/bin/bash", "/migrate.sh"]
+
+  backend:
+    build:
+      context: ../../backend
+    container_name: psbc-backend
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file: .env
+    environment:
+      SCYLLA_HOSTS: scylla
+      SCYLLA_PORT: "9042"
+      SCYLLA_PIN_HOST: "false"
+    networks: [psbc-net]
+
+  caddy:
+    image: caddy:2
+    container_name: psbc-caddy
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PSBC_DOMAIN: ${PSBC_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Optional: the built staff dashboard (flutter build web). Empty = API only.
+      - ./dashboard:/srv/dashboard:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [psbc-net]
+
+networks:
+  psbc-net:
+    driver: bridge
+
+volumes:
+  scylla_data:
+  caddy_data:
+  caddy_config:

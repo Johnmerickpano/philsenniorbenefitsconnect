@@ -42,7 +42,10 @@ func validStatus(status schema.BeneficiaryStatus) bool {
 		schema.BeneficiaryActive,
 		schema.BeneficiaryInactive,
 		schema.BeneficiaryForReview,
-		schema.BeneficiaryArchived:
+		schema.BeneficiaryArchived,
+		schema.BeneficiaryBedriddenProxy,
+		schema.BeneficiaryDeceased,
+		schema.BeneficiaryTransferred:
 		return true
 	default:
 		return false
@@ -89,6 +92,8 @@ func (r *Repository) Create(
 	beneficiary.BarangayCode = normalizeOptionalString(beneficiary.BarangayCode)
 	beneficiary.BarangayName = normalizeOptionalString(beneficiary.BarangayName)
 	beneficiary.ArchiveReason = normalizeOptionalString(beneficiary.ArchiveReason)
+	beneficiary.CivilStatus = normalizeOptionalString(beneficiary.CivilStatus)
+	beneficiary.NCSCRegNo = normalizeOptionalString(beneficiary.NCSCRegNo)
 
 	if beneficiary.RecordStatus == "" {
 		beneficiary.RecordStatus = schema.BeneficiaryPendingVerification
@@ -211,7 +216,8 @@ last_name, suffix, sort_name, birth_date, sex,
 barangay_code, barangay_name, record_status,
 last_verified_at, last_verified_by, row_version,
 created_at, created_by, updated_at, updated_by,
-archived_at, archived_by, archive_reason
+archived_at, archived_by, archive_reason,
+civil_status, ncsc_reg_no, payout_hold, last_claim_at
 FROM beneficiaries_by_id
 WHERE beneficiary_id = ?`,
 		beneficiaryID,
@@ -238,6 +244,10 @@ WHERE beneficiary_id = ?`,
 		&beneficiary.ArchivedAt,
 		&beneficiary.ArchivedBy,
 		&beneficiary.ArchiveReason,
+		&beneficiary.CivilStatus,
+		&beneficiary.NCSCRegNo,
+		&beneficiary.PayoutHold,
+		&beneficiary.LastClaimAt,
 	)
 
 	if errors.Is(err, gocql.ErrNotFound) {

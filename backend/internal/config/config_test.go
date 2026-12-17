@@ -16,6 +16,13 @@ func clearConfigEnv(t *testing.T) {
 		"SCYLLA_KEYSPACE",
 		"SCYLLA_USERNAME",
 		"SCYLLA_PASSWORD",
+		"SCYLLA_USER",
+		"SCYLLA_PASS",
+		"SCYLLA_DC",
+		"SCYLLA_TLS",
+		"SCYLLA_CA_FILE",
+		"SCYLLA_CONNECT_RETRIES",
+		"SCYLLA_CONNECT_RETRY_DELAY",
 		"SCYLLA_CONNECT_TIMEOUT",
 		"SCYLLA_NUM_CONNS",
 		"JWT_ACCESS_SECRET",
@@ -122,5 +129,54 @@ func TestLoadRejectsInvalidTokenTTL(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() accepted a zero access token lifetime")
+	}
+}
+
+func TestLoadScyllaCloudSettings(t *testing.T) {
+	clearConfigEnv(t)
+	t.Setenv("SCYLLA_HOSTS", "node-1.example, node-2.example")
+	t.Setenv("SCYLLA_DC", "AWS_AP_SOUTHEAST_1")
+	t.Setenv("SCYLLA_USER", "scylla")
+	t.Setenv("SCYLLA_PASS", "pass word")
+	t.Setenv("SCYLLA_TLS", "true")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if len(cfg.ScyllaHosts) != 2 || cfg.ScyllaHosts[1] != "node-2.example" {
+		t.Errorf("ScyllaHosts = %v", cfg.ScyllaHosts)
+	}
+	if cfg.ScyllaDC != "AWS_AP_SOUTHEAST_1" || cfg.ScyllaUsername != "scylla" || cfg.ScyllaPassword != "pass word" || !cfg.ScyllaTLS {
+		t.Errorf("cloud settings not loaded: dc=%q user=%q tls=%v", cfg.ScyllaDC, cfg.ScyllaUsername, cfg.ScyllaTLS)
+	}
+	if cfg.ScyllaConnectRetries != 5 || cfg.ScyllaConnectRetryDelay != 3*time.Second {
+		t.Errorf("retry defaults = %d / %v, want 5 / 3s", cfg.ScyllaConnectRetries, cfg.ScyllaConnectRetryDelay)
+	}
+}
+
+func TestLoadScyllaLegacyCredentialNames(t *testing.T) {
+	clearConfigEnv(t)
+	t.Setenv("SCYLLA_USERNAME", "legacy")
+	t.Setenv("SCYLLA_PASSWORD", "legacy-pass")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.ScyllaUsername != "legacy" || cfg.ScyllaPassword != "legacy-pass" || cfg.ScyllaDC != "" {
+		t.Errorf("legacy credentials not used: user=%q dc=%q", cfg.ScyllaUsername, cfg.ScyllaDC)
+	}
+}
+
+func TestLoadRejectsInvalidScyllaRetryAndTLS(t *testing.T) {
+	for key, value := range map[string]string{"SCYLLA_TLS": "maybe", "SCYLLA_CONNECT_RETRIES": "0", "SCYLLA_CONNECT_RETRY_DELAY": "soon"} {
+		t.Run(key, func(t *testing.T) {
+			clearConfigEnv(t)
+			t.Setenv(key, value)
+			if _, err := Load(); err == nil {
+				t.Fatalf("Load() accepted %s=%q", key, value)
+			}
+		})
 	}
 }

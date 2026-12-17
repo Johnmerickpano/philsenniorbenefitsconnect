@@ -13,3 +13,17 @@ Thumbs.db
 *.xlsx
 *.csv
 !**/samples/*.csv
+
+# Database backups contain personal data
+backups/
+
+# Flutter
+frontend/**/.dart_tool/
+frontend/**/build/
+frontend/.dart_tool/
+frontend/apps/*/config/*.json
+!frontend/apps/*/config/*.example.json
+
+# Cloud server: built dashboard files
+infrastructure/deploy/dashboard/
+.env.cloud

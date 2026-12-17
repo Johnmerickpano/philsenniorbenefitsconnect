@@ -18,8 +18,9 @@ last_name, suffix, sort_name, birth_date, sex,
 barangay_code, barangay_name, record_status,
 last_verified_at, last_verified_by, row_version,
 created_at, created_by, updated_at, updated_by,
-archived_at, archived_by, archive_reason
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+archived_at, archived_by, archive_reason,
+civil_status, ncsc_reg_no, payout_hold, last_claim_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.BeneficiaryID,
 		b.OSCAID,
 		b.FirstName,
@@ -42,47 +43,30 @@ archived_at, archived_by, archive_reason
 		b.ArchivedAt,
 		b.ArchivedBy,
 		b.ArchiveReason,
+		b.CivilStatus,
+		b.NCSCRegNo,
+		b.PayoutHold,
+		b.LastClaimAt,
 	)
 
-	// Barangay-based projections require a barangay partition key.
+	// Listing tables (barangay, status, city-wide) and duplicate-candidate lookups.
+	addListingUpserts(batch, b, nil)
+	addDuplicateIndexStatements(batch, nil, b)
+
+	if b.CreatedAt != nil {
+		batch.Query(
+			`INSERT INTO beneficiaries_by_created_quarter (year_quarter, created_at, beneficiary_id) VALUES (?, ?, ?)`,
+			YearQuarter(*b.CreatedAt), *b.CreatedAt, b.BeneficiaryID,
+		)
+	}
+
+	// Search rows require a barangay partition key.
 	if b.BarangayCode == nil {
 		return
 	}
 
 	name := displayName(b)
 	sortName := optionalStringValue(b.SortName)
-
-	batch.Query(
-		`INSERT INTO beneficiaries_by_barangay (
-barangay_code, sort_name, beneficiary_id, osca_id,
-display_name, birth_date, record_status, review_flag, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		*b.BarangayCode,
-		sortName,
-		b.BeneficiaryID,
-		b.OSCAID,
-		name,
-		b.BirthDate,
-		string(b.RecordStatus),
-		nil,
-		b.UpdatedAt,
-	)
-
-	batch.Query(
-		`INSERT INTO beneficiaries_by_status (
-record_status, barangay_code, sort_name, beneficiary_id,
-osca_id, display_name, birth_date, review_flag, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		string(b.RecordStatus),
-		*b.BarangayCode,
-		sortName,
-		b.BeneficiaryID,
-		b.OSCAID,
-		name,
-		b.BirthDate,
-		nil,
-		b.UpdatedAt,
-	)
 
 	// Search rows are generated for first, middle, and last name prefixes.
 	for _, prefix := range nameSearchPrefixes(b) {

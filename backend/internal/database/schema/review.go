@@ -14,7 +14,15 @@ const (
 	ReviewDeceasedVerification ReviewFlagType = "DECEASED_VERIFICATION"
 	ReviewInconsistentInfo     ReviewFlagType = "INCONSISTENT_INFO"
 	ReviewIncompleteRecord     ReviewFlagType = "INCOMPLETE_RECORD"
+	// A staff-requested status change (e.g. Transferred, Archived) awaiting approval.
+	ReviewStatusChange ReviewFlagType = "STATUS_CHANGE"
 )
+
+// AllReviewFlagTypes lists every flag type (one review_flags_open partition each).
+var AllReviewFlagTypes = []ReviewFlagType{
+	ReviewPossibleDuplicate, ReviewDeceasedVerification, ReviewStatusChange,
+	ReviewInconsistentInfo, ReviewIncompleteRecord,
+}
 
 // Review flag workflow statuses.
 type ReviewFlagStatus string

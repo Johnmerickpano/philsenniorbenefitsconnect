@@ -1,0 +1,15 @@
+# Used by the Railway dashboard build (context = repository root).
+.git
+.env
+**/.env
+backups
+backend
+infrastructure
+docs
+**/build
+**/.dart_tool
+frontend/apps/*/config/*.json
+frontend/apps/mobile/android
+frontend/apps/mobile/ios
+*.xlsx
+*.csv

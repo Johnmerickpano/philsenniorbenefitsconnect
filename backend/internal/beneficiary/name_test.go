@@ -252,3 +252,14 @@ func TestMatchesNameSearch(t *testing.T) {
 		})
 	}
 }
+
+func TestListName(t *testing.T) {
+	s := func(v string) *string { return &v }
+	got := ListName(&schema.Beneficiary{LastName: s("Dela Cruz"), FirstName: s("Rosario"), MiddleName: s("Mendoza"), Suffix: s("Jr.")})
+	if got == nil || *got != "Dela Cruz, Rosario M. Jr." {
+		t.Fatalf("ListName = %v", got)
+	}
+	if ListName(&schema.Beneficiary{}) != nil {
+		t.Fatal("empty name should be nil")
+	}
+}
