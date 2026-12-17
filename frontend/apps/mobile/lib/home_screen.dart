@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:psbc_api/psbc_api.dart';
 import 'package:psbc_ui/psbc_ui.dart';
 
+import 'account_screens.dart';
 import 'card_reader.dart';
 import 'privacy_screen.dart';
 import 'providers.dart';
@@ -291,6 +292,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
                     icon: const Icon(Icons.privacy_tip_outlined, size: 26),
                     label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr('How we protect your data'))),
+                  ),
+                  const SizedBox(height: 10),
+                  // NET2 guide section 14: sign in / create an account on the school server.
+                  OutlinedButton.icon(
+                    onPressed: () => openAccount(context),
+                    icon: const Icon(Icons.account_circle_outlined, size: 26),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr('Sign in or create an account'))),
                   ),
                   const SizedBox(height: 34),
                   const OscaFooter(),

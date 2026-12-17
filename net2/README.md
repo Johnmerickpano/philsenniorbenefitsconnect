@@ -333,11 +333,39 @@ sudo docker exec -it scylla cqlsh -e "SELECT id, fullname, email, created_at FRO
 
 ### Part J. Flutter (guide section 14)
 
-1. In your Flutter project: `flutter pub add http`
-2. Copy `flutter/lib/services/api_service.dart` into `lib/services/`.
-3. Change `baseUrl` to `https://api.YOUR-DOMAIN`.
-4. Call it from your login/register buttons like in `flutter/lib/services/usage_example.dart`.
-5. Test on a real phone using **mobile data** to prove it works from outside your network.
+This is already done in the real PhilSenior app, `frontend/apps/mobile/`:
+
+| File | What it does |
+|---|---|
+| `lib/services/api_service.dart` | `ApiService.register`, `login`, `getProfile` (http + jsonEncode/jsonDecode) |
+| `lib/services/token_storage.dart` | Saves the login token in secure storage (Android Keystore), not SharedPreferences |
+| `lib/account_screens.dart` | Sign in, Create an account and My account screens |
+| `lib/home_screen.dart` | New button **Sign in or create an account** under "How we protect your data" |
+
+The packages `http` and `flutter_secure_storage` are already in `pubspec.yaml` (that is what `flutter pub add` does).
+
+**Where to change the server address.** A Quick Tunnel gets a new address each time it restarts.
+Open `frontend/apps/mobile/lib/services/api_service.dart` and change the `defaultValue` line
+(no `/` at the end). Or leave the file alone and pass it when you run:
+
+```powershell
+flutter run --dart-define=NET2_API_URL=https://NEW-ADDRESS.trycloudflare.com
+```
+
+**Run it** (from the project root, in PowerShell):
+
+```powershell
+cd frontend
+flutter pub get
+cd apps\mobile
+flutter run
+```
+
+Then tap **Sign in or create an account** on the home screen, create an account (password 8+ characters),
+sign in, and you will see your name and email from `GET /api/profile`.
+Test on a real phone using **mobile data** to prove it works from outside your network.
+
+`flutter/lib/services/` in this folder is the same code as a plain copy-paste example for the guide.
 
 ## Common problems
 
