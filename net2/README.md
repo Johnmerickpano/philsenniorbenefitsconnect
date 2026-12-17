@@ -408,6 +408,40 @@ flutter build apk --release --dart-define=API_BASE_URL=https://YOUR-TUNNEL.trycl
 The backend restarts by itself after a reboot (`--restart always`). Its secrets are in `/etc/psbc/backend.env`.
 If it fails: `sudo docker logs psbc-backend`.
 
+### Part L. OSCA staff web dashboard
+
+The dashboard is where OSCA staff add and edit senior records. It is served by Nginx on the VM at
+`https://YOUR-TUNNEL.trycloudflare.com/dashboard/`, from the same address as the API, so its
+sign-in cookies work. Do Part K first.
+
+**1. On your PC** (PowerShell), build it and copy it to the VM:
+
+```powershell
+cd C:\Users\ronel\philsenniorbenefitsconnect\frontend\apps\dashboard
+flutter build web --release --no-web-resources-cdn --base-href /dashboard/ --dart-define=API_BASE_URL=same-origin
+scp -P 2222 -r build\web johnmerickpano@127.0.0.1:~/dashboard-web
+```
+
+`same-origin` means the dashboard uses whatever address it was opened from, so you do **not** rebuild it
+when the tunnel address changes. (To copy a newer build later, first delete the old one on the VM:
+`rm -rf ~/dashboard-web`.)
+
+**2. On the VM** (SSH):
+
+```bash
+cd ~/philsenniorbenefitsconnect
+git pull
+sudo bash net2/osca/setup-dashboard.sh ~/dashboard-web
+sudo cp net2/server-config/nginx-mobile-api.conf /etc/nginx/sites-available/mobile-api
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The script asks for the first OSCA Head account: staff ID (Enter for `OSCA-0001`), full name and a
+password of 10+ characters that does not contain the staff ID.
+
+**3.** Open `https://YOUR-TUNNEL.trycloudflare.com/dashboard/` in Chrome, sign in, and choose a new password.
+You will see the 5 demo seniors under **Beneficiary Records**. Records you add there can be looked up in the app.
+
 ## Common problems
 
 | Problem | Fix |
